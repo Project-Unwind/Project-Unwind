@@ -19,7 +19,7 @@ import "./Halloween/HalloweenTheme.css";
 function LandingPage() {
  const {
   halloweenMode,
-  diwaliMode,
+  
   deactivateLanternMode
 } = useTheme();
 
@@ -34,7 +34,7 @@ useEffect(() => {
   className={[
     "landing-page",
     halloweenMode ? "landing-halloween" : "",
-    diwaliMode ? "landing-diwali" : ""
+    
   ].filter(Boolean).join(" ")}
 >
      <Navbar />
