@@ -1,0 +1,222 @@
+.pull-cord {
+  --rope-length: 94px;
+
+  position: fixed;
+  top: 0;
+  right: 32px;
+  width: 48px;
+  z-index: 10002;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Ceiling mount */
+
+.pull-cord-mount {
+  position: relative;
+  width: 32px;
+  height: 10px;
+  z-index: 2;
+
+  border-radius: 0 0 5px 5px;
+
+  background: linear-gradient(
+    90deg,
+    #60431e,
+    #b58b48 25%,
+    #efd29a 50%,
+    #b58b48 75%,
+    #60431e
+  );
+
+  box-shadow:
+    0 3px 6px #00000040,
+    inset 0 -2px 2px #00000035;
+}
+
+/* Moving assembly */
+
+.pull-cord-assembly {
+  position: relative;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  will-change: transform;
+}
+
+/* Braided rope */
+
+.pull-cord-rope {
+  position: relative;
+  width: 6px;
+  height: var(--rope-length);
+
+  border-radius: 2px;
+
+  background:
+    repeating-linear-gradient(
+      135deg,
+      #604425 0px,
+      #967044 2px,
+      #c4a16c 3px,
+      #80603a 5px,
+      #604425 6px
+    );
+
+  box-shadow:
+    inset 1px 0 2px #ffffff25,
+    inset -1px 0 2px #00000060,
+    2px 0 4px #00000025;
+}
+
+/* Rope extension behind moving assembly */
+
+.pull-cord-assembly::before {
+  content: "";
+  position: absolute;
+
+  bottom: 100%;
+  left: 50%;
+
+  width: 6px;
+  height: 120px;
+
+  transform: translateX(-50%);
+
+  background: repeating-linear-gradient(
+    135deg,
+    #604425 0px,
+    #967044 2px,
+    #c4a16c 3px,
+    #80603a 5px,
+    #604425 6px
+  );
+
+  pointer-events: none;
+}
+
+/* Interactive handle */
+
+.pull-cord-handle {
+  position: relative;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  width: 44px;
+  padding: 0 0 8px;
+
+  background: transparent;
+  border: none;
+  outline: none;
+
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pull-cord-handle:active {
+  cursor: grabbing;
+}
+
+/* Brass connector */
+
+.pull-cord-handle-cap {
+  width: 10px;
+  height: 9px;
+
+  border-radius: 3px 3px 1px 1px;
+
+  background: linear-gradient(
+    90deg,
+    #674719,
+    #c29a53,
+    #f3d9a2,
+    #8d6229
+  );
+}
+
+/* Main brass handle */
+
+.pull-cord-handle-body {
+  width: 24px;
+  height: 35px;
+
+  border-radius: 45% 45% 40% 40%;
+
+  background: linear-gradient(
+    90deg,
+    #634319 0%,
+    #997039 15%,
+    #d7b36e 35%,
+    #f5dda7 48%,
+    #c39a52 65%,
+    #89602a 85%,
+    #593b17 100%
+  );
+
+  box-shadow:
+    inset 0 2px 3px #ffffff35,
+    inset 0 -4px 5px #00000040,
+    2px 5px 8px #00000035;
+
+  transition: filter 180ms ease;
+}
+
+/* Decorative brass base */
+
+.pull-cord-handle-base {
+  width: 21px;
+  height: 5px;
+
+  margin-top: -2px;
+  border-radius: 50%;
+
+  background: linear-gradient(
+    90deg,
+    #674719,
+    #d3ad66,
+    #f0d29a,
+    #8d6229
+  );
+
+  box-shadow: 0 3px 5px #00000040;
+}
+
+/* Hover and keyboard feedback */
+
+.pull-cord-handle:hover
+.pull-cord-handle-body {
+  filter: brightness(1.15);
+}
+
+.pull-cord-handle:focus-visible {
+  outline: 2px solid #c49b53;
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+
+/* Mobile responsiveness */
+
+@media (max-width: 768px) {
+  .pull-cord {
+  --rope-length: 82px;
+  right: 16px;
+}
+
+  .pull-cord-handle-body {
+    width: 21px;
+    height: 30px;
+  }
+}
