@@ -32,7 +32,7 @@ const benefits = [
 
 function ExperienceSection() {
   const shouldReduceMotion = useReducedMotion();
-  const { halloweenMode, diwaliMode } = useTheme();
+  const { halloweenMode } = useTheme();
   const { ref, inView } = useInView({
     triggerOnce: true,
     threshold: 0.2
@@ -74,14 +74,7 @@ function ExperienceSection() {
       loading="lazy"
       decoding="async"
     />
-  ) : diwaliMode ? (
-    <img
-      src="/seasonal/diwali/experience-serenity.webp"
-      alt="A calm and elegant wellness-inspired Diwali scene"
-      className="experience-visual__diwali-image"
-      loading="lazy"
-      decoding="async"
-    />
+
   ) : (
     <video
       autoPlay
