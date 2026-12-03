@@ -25,7 +25,7 @@ import "../../pages/Landing/LandingPage.css";
 
 
 function TestimonialsSection() {
- const { halloweenMode, diwaliMode } = useTheme();
+ const { halloweenMode } = useTheme();
 
   const [testimonials, setTestimonials] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -239,9 +239,7 @@ return (
 
         <button
   type="button"
-  className={`testimonial-open-button ${
-    diwaliMode ? "testimonial-open-button--diwali" : ""
-  }`}
+ className="testimonial-open-button"
   onClick={() => setIsModalOpen(true)}
 >
   <MessageCircleMore size={19} />
