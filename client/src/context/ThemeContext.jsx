@@ -25,9 +25,13 @@ function getInitialTheme() {
 function getInitialSeason() {
   const savedSeason = localStorage.getItem("unwind_season");
 
-  if (savedSeason === "halloween" || savedSeason === "diwali") {
-    return savedSeason;
-  }
+ if (savedSeason === "halloween") {
+  return savedSeason;
+}
+
+if (savedSeason === "diwali") {
+  return null;
+}
 
   // Backward compatibility with existing Halloween settings.
   if (localStorage.getItem("unwind_halloween") === "true") {
@@ -43,7 +47,7 @@ const [season, setSeason] = useState(getInitialSeason);
 const [lanternMode, setLanternMode] = useState(false);
 
   const halloweenMode = season === "halloween";
-  const diwaliMode = season === "diwali";
+  
 
   const setHalloweenMode = (enabled) => {
     setSeason((current) =>
@@ -57,17 +61,7 @@ const [lanternMode, setLanternMode] = useState(false);
     );
   };
 
-  const setDiwaliMode = (enabled) => {
-    setSeason((current) =>
-      (typeof enabled === "function"
-        ? enabled(current === "diwali")
-        : enabled)
-        ? "diwali"
-        : current === "diwali"
-          ? null
-          : current
-    );
-  };
+  
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -119,16 +113,13 @@ const deactivateLanternMode = useCallback(() => {
     season,
     setSeason,
     halloweenMode,
-    setHalloweenMode,
-    diwaliMode,
-    setDiwaliMode
+    setHalloweenMode
   }),
 [
   theme,
   season,
   lanternMode,
   halloweenMode,
-  diwaliMode,
   activateLanternMode,
   deactivateLanternMode
 ]
