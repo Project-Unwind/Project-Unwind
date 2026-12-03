@@ -1,6 +1,6 @@
 import {
   Check,
-  Flame,
+  
   Moon,
   Settings,
   Sun,
@@ -75,8 +75,7 @@ useEffect(() => {
   setTheme,
   halloweenMode,
   setHalloweenMode,
-  diwaliMode,
-setDiwaliMode,
+  
 deactivateLanternMode
 } = useTheme();
 
@@ -184,14 +183,14 @@ useEffect(() => {
                 <button
                   type="button"
                  className={
-  theme === "light" && !halloweenMode && !diwaliMode
+  theme === "light" && !halloweenMode 
     ? "landing-theme-option landing-theme-option--active"
     : "landing-theme-option"
 }
 onClick={() => {
   setTheme("light");
   setHalloweenMode(false);
-  setDiwaliMode(false);
+  
 }}
                 >
                   <span className="landing-theme-option__icon">
@@ -210,7 +209,7 @@ onClick={() => {
                     </small>
                   </div>
 
-                  {theme === "light" && !halloweenMode && !diwaliMode && (
+                {theme === "light" && !halloweenMode && (
   <Check size={17} />
 )}
                 </button>
@@ -218,14 +217,14 @@ onClick={() => {
                 <button
                   type="button"
                  className={
-  theme === "dark" && !halloweenMode && !diwaliMode
+  theme === "dark" && !halloweenMode 
     ? "landing-theme-option landing-theme-option--active"
     : "landing-theme-option"
 }
 onClick={() => {
   setTheme("dark");
   setHalloweenMode(false);
-  setDiwaliMode(false);
+
 }}
                 >
                   <span className="landing-theme-option__icon">
@@ -244,7 +243,7 @@ onClick={() => {
                     </small>
                   </div>
 
-                  {theme === "dark" && !halloweenMode && !diwaliMode && (
+      {theme === "dark" && !halloweenMode && (
   <Check size={17} />
 )}
                 </button>
@@ -269,37 +268,6 @@ onClick={() => {
   {halloweenMode && <Check size={17} />}
 </button>
 
-{/* DIWALI THEME OPTION */}
-<button
-  type="button"
-  className={
-    diwaliMode
-      ? "landing-theme-option landing-theme-option--active"
-      : "landing-theme-option"
-  }
-  aria-pressed={diwaliMode}
-  onClick={() => {
-    setDiwaliMode(true);
-  }}
->
-  <span className="landing-theme-option__icon">
-    <Flame size={23} />
-  </span>
-
-  <div>
-    <strong>
-      Diwali 🪔
-    </strong>
-
-    <small>
-      Celebrate the festival of lights
-    </small>
-  </div>
-
-  {diwaliMode && (
-    <Check size={17} />
-  )}
-</button>
 
               </div>
             </motion.aside>

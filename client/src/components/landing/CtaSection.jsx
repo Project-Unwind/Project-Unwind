@@ -5,7 +5,7 @@ import { useAuth } from "../../context/AuthContext";
 import { ArrowRight, Check, Sparkles } from "lucide-react";
 import { useTheme } from "../../context/ThemeContext";
 import HalloweenGhost from "../halloween/HalloweenGhost";
-import DiwaliRangoli from "../diwali/DiwaliRangoli";
+
 
 function CtaSection() {
   const {
@@ -13,7 +13,7 @@ function CtaSection() {
     initializing
   } = useAuth();
 
-  const { halloweenMode, diwaliMode } = useTheme();
+  const { halloweenMode } = useTheme();
   const { ref, inView } = useInView({
     triggerOnce: true,
     threshold: 0.3
@@ -50,11 +50,7 @@ function CtaSection() {
   />
 )}
 
-{diwaliMode && (
-  <div className="cta-card__diwali-rangoli" aria-hidden="true">
-    <DiwaliRangoli size={560} />
-  </div>
-)}
+
           <motion.div
             className="cta-card__orb cta-card__orb--one"
             animate={{

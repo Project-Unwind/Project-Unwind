@@ -18,8 +18,6 @@ import DashboardTopbar
 import HalloweenDashboardCorners
   from "../components/halloween/HalloweenDashboardCorners";
 
-import DiwaliToran
-  from "../components/diwali/DiwaliToran";
 
 import AppLoader
   from "../components/common/AppStates/AppLoader";
@@ -88,7 +86,7 @@ class DashboardPageBoundary extends Component {
 }
 
 function DashboardLayout() {
-  const { diwaliMode } = useTheme();
+ 
   const location = useLocation();
 
   const [
@@ -134,17 +132,7 @@ function DashboardLayout() {
             {/* Existing Halloween decorations */}
             <HalloweenDashboardCorners />
 
-                       {/* Diwali-only hanging Toran row */}
-            {diwaliMode && (
-              <div
-                className="dashboard-diwali-toran"
-                aria-hidden="true"
-              >
-                {Array.from({ length: 5 }).map((_, index) => (
-                  <DiwaliToran key={index} />
-                ))}
-              </div>
-            )}
+            
 
             {/* All dashboard routes */}
 <DashboardPageBoundary

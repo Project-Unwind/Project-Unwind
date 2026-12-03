@@ -1,13 +1,7 @@
 import { motion, useReducedMotion } from "framer-motion";
-import { Link, useNavigate } from "react-router-dom";
-import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
-import { useTheme } from "../../context/ThemeContext";
 import HalloweenBat from "../halloween/HalloweenBat";
-import DiwaliToran from "../diwali/DiwaliToran";
-import DiwaliRangoli from "../diwali/DiwaliRangoli";
-import DiwaliRocket from "../diwali/DiwaliRocket";
-import DiwaliDiya from "../diwali/DiwaliDiya";
 import {
   ArrowRight,
   Check,
@@ -44,58 +38,22 @@ const itemVariants = {
 };
 
 function HeroSection() {
-  const { diwaliMode } = useTheme();
   const shouldReduceMotion = useReducedMotion();
-  const navigate = useNavigate();
-const [rocketLaunching, setRocketLaunching] = useState(false);
-const rocketTimerRef = useRef(null);
-const {
-  isAuthenticated,
-  initializing
-} = useAuth();
-  const scrollToExperience = () => {
-    document
-      .getElementById("experience")
-      ?.scrollIntoView({ behavior: "smooth" });
-  };
+
+  const {
+    isAuthenticated,
+    initializing
+  } = useAuth();
+
   const handleJourneyClick = (event) => {
-  if (initializing) {
-    event.preventDefault();
-    return;
-  }
-
-  if (!diwaliMode || shouldReduceMotion) {
-    return;
-  }
-
-  event.preventDefault();
-
-  if (rocketLaunching) return;
-
-  setRocketLaunching(true);
-
- rocketTimerRef.current = window.setTimeout(() => {
-  navigate(isAuthenticated ? "/dashboard" : "/register");
-}, 2250);}
-useEffect(() => {
-  return () => {
-    window.clearTimeout(rocketTimerRef.current);
+    if (initializing) {
+      event.preventDefault();
+    }
   };
-}, []);
 
   return (
     <section className="premium-hero">
-      {diwaliMode && (
-  <div className="diwali-hero-diya">
-    <DiwaliDiya size={150} />
-  </div>
-)}
-
-{diwaliMode && (
-  <div className="diwali-hero-rangoli">
-    <DiwaliRangoli size={250} />
-  </div>
-)}
+     
       <div
   className="premium-hero__media"
   aria-hidden="true"
@@ -183,8 +141,8 @@ useEffect(() => {
            
 <Link
   to={isAuthenticated ? "/dashboard" : "/register"}
-  className="landing-button landing-button--light landing-button--large halloween-bat-button diwali-rocket-cta"
-  aria-disabled={initializing || rocketLaunching}
+  className="landing-button landing-button--light landing-button--large halloween-bat-button"
+  aria-disabled={initializing}
   onClick={handleJourneyClick}
 >
   {initializing
@@ -195,11 +153,7 @@ useEffect(() => {
 
   <ArrowRight size={18} />
 
-  {diwaliMode ? (
-    <DiwaliRocket launching={rocketLaunching} />
-  ) : (
-    <HalloweenBat />
-  )}
+  <HalloweenBat />
 </Link>
 
             </motion.div>

@@ -3384,6 +3384,11 @@
   position: relative;
 }
 
+.mobile-navigation .landing-settings {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
 .landing-settings__trigger {
   display: grid;
   width: 40px;
@@ -3401,6 +3406,8 @@
 }
 
 .landing-navbar--scrolled
+  .landing-settings__trigger,
+.mobile-navigation
   .landing-settings__trigger {
   color: var(--primary-dark);
   border-color: var(--border);

@@ -37,19 +37,6 @@ html[data-theme="dark"] .unwind-about {
 
 /* Seasonal palettes */
 
-html[data-season="diwali"] .unwind-about {
-  --about-bg: #261525;
-  --about-surface: #45283D;
-  --about-ink: #FFF4E6;
-  --about-muted: #E6C8CB;
-  --about-accent: #F0BB73;
-  --about-soft: #54283E;
-  --about-line: rgba(240, 187, 115, 0.22);
-  --about-dark: #211321;
-  --about-dark-2: #54283E;
-  --about-on-dark: #FFF4E6;
-  --about-on-dark-muted: #E6C8CB;
-}
 
 html[data-season="halloween"] .unwind-about {
   --about-bg: #160D22;
@@ -229,10 +216,7 @@ html[data-season="halloween"] .unwind-about {
   background: rgba(255,255,255,.1);
 }
 
-html[data-season="diwali"] .about-btn--primary {
-  background: #F0BB73;
-  color: #261525;
-}
+
 
 html[data-season="halloween"] .about-btn--primary {
   background: #FFB66E;
@@ -306,7 +290,6 @@ html[data-season="halloween"] .about-btn--primary {
   color: #BBD6B2;
 }
 
-html[data-season="diwali"] .about-hero h1 span,
 html[data-season="halloween"] .about-hero h1 span {
   color: var(--about-accent);
 }
@@ -940,8 +923,6 @@ html[data-season="halloween"] .about-hero h1 span {
   line-height: 1.8;
 }
 
-html[data-season="diwali"] .about-belief > svg,
-html[data-season="diwali"] .about-beliefs .about-eyebrow,
 html[data-season="halloween"] .about-belief > svg,
 html[data-season="halloween"] .about-beliefs .about-eyebrow {
   color: var(--about-accent);
@@ -1038,7 +1019,6 @@ html[data-season="halloween"] .about-beliefs .about-eyebrow {
   color: #BBD6B2;
 }
 
-html[data-season="diwali"] .about-ending h2 span,
 html[data-season="halloween"] .about-ending h2 span {
   color: var(--about-accent);
 }
