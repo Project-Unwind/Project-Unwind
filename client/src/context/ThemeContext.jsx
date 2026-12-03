@@ -1,6 +1,6 @@
-
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -39,7 +39,8 @@ function getInitialSeason() {
 
 export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(getInitialTheme);
-  const [season, setSeason] = useState(getInitialSeason);
+const [season, setSeason] = useState(getInitialSeason);
+const [lanternMode, setLanternMode] = useState(false);
 
   const halloweenMode = season === "halloween";
   const diwaliMode = season === "diwali";
@@ -90,27 +91,48 @@ export function ThemeProvider({ children }) {
     );
   }, [season, halloweenMode]);
 
-  const toggleTheme = () => {
-    setTheme((current) =>
-      current === "light" ? "dark" : "light"
-    );
-  };
+ const toggleTheme = () => {
+  setLanternMode(false);
 
-  const value = useMemo(
-    () => ({
-      theme,
-      setTheme,
-      toggleTheme,
-      isDark: theme === "dark",
-      season,
-      setSeason,
-      halloweenMode,
-      setHalloweenMode,
-      diwaliMode,
-      setDiwaliMode
-    }),
-    [theme, season]
+  setTheme((current) =>
+    current === "light" ? "dark" : "light"
   );
+};
+const activateLanternMode = useCallback(() => {
+  setLanternMode(true);
+}, []);
+
+const deactivateLanternMode = useCallback(() => {
+  setLanternMode(false);
+}, []);
+ const value = useMemo(
+  () => ({
+    theme,
+    setTheme,
+    toggleTheme,
+    isDark: theme === "dark",
+
+    lanternMode,
+    activateLanternMode,
+    deactivateLanternMode,
+
+    season,
+    setSeason,
+    halloweenMode,
+    setHalloweenMode,
+    diwaliMode,
+    setDiwaliMode
+  }),
+[
+  theme,
+  season,
+  lanternMode,
+  halloweenMode,
+  diwaliMode,
+  activateLanternMode,
+  deactivateLanternMode
+]
+);
 
   return (
     <ThemeContext.Provider value={value}>
