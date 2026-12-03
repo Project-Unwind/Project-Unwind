@@ -76,8 +76,19 @@ useEffect(() => {
   halloweenMode,
   setHalloweenMode,
   diwaliMode,
-  setDiwaliMode
+setDiwaliMode,
+deactivateLanternMode
 } = useTheme();
+
+useEffect(() => {
+  if (open) {
+    deactivateLanternMode();
+
+    window.dispatchEvent(
+      new Event("unwind:reset-pull-sequence")
+    );
+  }
+}, [open, deactivateLanternMode]);
 
   return (
     <div className="landing-settings">

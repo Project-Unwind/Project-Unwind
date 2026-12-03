@@ -7,14 +7,27 @@ import HowItWorksSection from "../../components/landing/HowItWorksSection";
 import TestimonialsSection from "../../components/landing/TestimonialsSection";
 import CtaSection from "../../components/landing/CtaSection";
 import Footer from "../../components/landing/Footer";
+import { useEffect } from "react";
 import { useTheme } from "../../context/ThemeContext";
+import PullCord from "../../components/landing/PullCord";
+import LanternOverlay from "../../components/landing/LanternOverlay";
 import HalloweenAnnouncement from "../../components/halloween/HalloweenAnnouncement";
 
 import "./LandingPage.css";
 import "./Halloween/HalloweenTheme.css";
 
 function LandingPage() {
-  const { halloweenMode, diwaliMode } = useTheme();
+ const {
+  halloweenMode,
+  diwaliMode,
+  deactivateLanternMode
+} = useTheme();
+
+useEffect(() => {
+  return () => {
+    deactivateLanternMode();
+  };
+}, [deactivateLanternMode]);
 
   return (
    <div
@@ -25,6 +38,9 @@ function LandingPage() {
   ].filter(Boolean).join(" ")}
 >
      <Navbar />
+
+<PullCord />
+<LanternOverlay />
 
 <HalloweenAnnouncement
   onTryNow={() => {
