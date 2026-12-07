@@ -1,6 +1,9 @@
 import pool from "../config/database.js";
 
-export async function findUserByEmail(email) {
+export async function findUserByEmail(
+  email,
+  db = pool
+) {
   const query = `
     SELECT *
     FROM users
@@ -8,7 +11,10 @@ export async function findUserByEmail(email) {
     LIMIT 1
   `;
 
-  const { rows } = await pool.query(query, [email]);
+  const { rows } = await db.query(query, [
+    email
+  ]);
+
   return rows[0] || null;
 }
 
@@ -24,7 +30,10 @@ export async function findUserByUsername(username) {
   return rows[0] || null;
 }
 
-export async function findUserByEmailOrUsername(identifier) {
+export async function findUserByEmailOrUsername(
+  identifier,
+  db = pool
+) {
   const query = `
     SELECT
       user_id,
@@ -36,6 +45,7 @@ export async function findUserByEmailOrUsername(identifier) {
       role,
       account_status,
       email_verified,
+      email_identity_version,
       two_factor_enabled,
       two_factor_method,
       last_login_at,
@@ -47,12 +57,17 @@ export async function findUserByEmailOrUsername(identifier) {
     LIMIT 1
   `;
 
-  const { rows } = await pool.query(query, [identifier]);
+  const { rows } = await db.query(query, [
+    identifier
+  ]);
 
   return rows[0] || null;
 }
 
-export async function findUserById(userId) {
+export async function findUserById(
+  userId,
+  db = pool
+) {
   const query = `
     SELECT
       user_id,
@@ -64,6 +79,7 @@ export async function findUserById(userId) {
       role,
       account_status,
       email_verified,
+      email_identity_version,
       two_factor_enabled,
       two_factor_method,
       last_login_at,
@@ -74,7 +90,9 @@ export async function findUserById(userId) {
     LIMIT 1
   `;
 
-  const { rows } = await pool.query(query, [userId]);
+  const { rows } = await db.query(query, [
+    userId
+  ]);
 
   return rows[0] || null;
 }
@@ -119,14 +137,84 @@ export async function createUser({
 
   return rows[0];
 }
+// ============================================
+// LOCK USER FOR EMAIL VERIFICATION
+// ============================================
 
-export async function markEmailAsVerified(userId) {
+export async function lockUserForEmailVerification(
+  userId,
+  db
+) {
+  if (!db || db === pool) {
+    throw new Error(
+      "A transaction client is required"
+    );
+  }
+
+  const query = `
+    SELECT
+      user_id,
+      email,
+      username,
+      role,
+      account_status,
+      email_verified,
+      email_identity_version,
+      two_factor_enabled,
+      two_factor_method,
+      last_login_at,
+      created_at,
+      updated_at,
+      google_id,
+      auth_provider
+    FROM users
+    WHERE user_id = $1
+    FOR UPDATE
+  `;
+
+  const { rows } = await db.query(query, [
+    userId
+  ]);
+
+  return rows[0] || null;
+}
+// ============================================
+// VERIFY CURRENT EMAIL IDENTITY
+// ============================================
+
+export async function markEmailAsVerified(
+  userId,
+  emailIdentityVersion,
+  db
+) {
+  if (!db || db === pool) {
+    throw new Error(
+      "A transaction client is required"
+    );
+  }
+
+  if (
+    typeof emailIdentityVersion !== "string" ||
+    !/^[1-9]\d*$/.test(emailIdentityVersion)
+  ) {
+    throw new Error(
+      "Invalid email identity version"
+    );
+  }
+
   const query = `
     UPDATE users
+
     SET
       email_verified = TRUE,
-      updated_at = NOW()
+      updated_at = clock_timestamp()
+
     WHERE user_id = $1
+
+      AND email_identity_version = $2::bigint
+
+      AND email_verified = FALSE
+
     RETURNING
       user_id,
       email,
@@ -134,16 +222,21 @@ export async function markEmailAsVerified(userId) {
       role,
       account_status,
       email_verified,
+      email_identity_version,
       two_factor_enabled,
       two_factor_method,
       last_login_at,
       created_at,
       updated_at,
       google_id,
-auth_provider
+      auth_provider
   `;
 
-  const { rows } = await pool.query(query, [userId]);
+  const { rows } = await db.query(query, [
+    userId,
+    emailIdentityVersion
+  ]);
+
   return rows[0] || null;
 }
 
