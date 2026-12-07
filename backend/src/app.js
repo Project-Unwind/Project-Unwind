@@ -119,6 +119,15 @@ import adminAnalyticsRoutes
 import adminMonitoringRoutes
   from "./routes/admin/adminMonitoring.routes.js";
 
+  // =====================================================
+// Booking and Expert Onboarding Routes
+// =====================================================
+
+import expertInvitationRoutes
+  from "./routes/booking/expertInvitation.routes.js";
+
+import expertOnboardingRoutes
+  from "./routes/booking/expertOnboarding.routes.js";
 // =====================================================
 // Monitoring Middleware
 // =====================================================
@@ -670,6 +679,35 @@ app.use(
   )
 );
 
+
+/*
+|--------------------------------------------------------------------------
+| Booking — Admin Expert Management
+|--------------------------------------------------------------------------
+*/
+
+app.use(
+  "/api/admin/booking",
+  ...monitoredRouter(
+    "/api/admin/booking",
+    expertInvitationRoutes
+  )
+);
+
+
+/*
+|--------------------------------------------------------------------------
+| Booking — Public Expert Onboarding
+|--------------------------------------------------------------------------
+*/
+
+app.use(
+  "/api/booking/expert",
+  ...monitoredRouter(
+    "/api/booking/expert",
+    expertOnboardingRoutes
+  )
+);
 /*
 |--------------------------------------------------------------------------
 | 404 Handler
