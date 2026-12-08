@@ -15,19 +15,15 @@ import {
 
 export const BOOKING_EMAIL_TYPES = Object.freeze({
     EXPERT_INVITATION: "booking_expert_invitation",
-    EXPERT_ACCOUNT_SETUP: "booking_expert_account_setup"
+    EXPERT_ACCOUNT_SETUP: "booking_expert_account_setup",
+    EXPERT_PASSWORD_RESET: "booking_expert_password_reset"
 });
-
-
-// ============================================
-// FRONTEND ROUTE CONFIGURATION
-// ============================================
 
 export const EXPERT_EMAIL_ROUTES = Object.freeze({
     VERIFY_INVITATION: "/expert/verify-invitation",
-    SETUP_PASSWORD: "/expert/setup-password"
+    SETUP_PASSWORD: "/expert/setup-password",
+    RESET_PASSWORD: "/expert/reset-password"
 });
-
 
 // ============================================
 // VALIDATE CONFIGURED FRONTEND ORIGIN
@@ -239,6 +235,132 @@ export const sendExpertAccountSetupEmail = async (
         buildExpertAccountSetupPayload(data);
 
     const result = await sendEmail(payload);
+
+    return {
+        success: result.success === true,
+        messageId: result.messageId || null
+    };
+};
+// ============================================
+// BUILD EXPERT PASSWORD RESET URL
+// ============================================
+
+export const buildExpertPasswordResetUrl = (
+    resetToken
+) => {
+    if (
+        typeof resetToken !== "string" ||
+        !/^[A-Za-z0-9_-]{43}$/.test(resetToken)
+    ) {
+        throw new Error("Invalid password reset token");
+    }
+
+    const url = new URL(
+        EXPERT_EMAIL_ROUTES.RESET_PASSWORD,
+        getFrontendOrigin()
+    );
+
+    url.hash = new URLSearchParams({
+        token: resetToken
+    }).toString();
+
+    return url.toString();
+};
+
+
+// ============================================
+// SEND EXPERT PASSWORD RESET EMAIL
+// ============================================
+
+export const sendExpertPasswordResetEmail = async (
+    {
+        userId,
+        recipientEmail,
+        displayName,
+        resetToken
+    },
+    sendEmail = sendTransactionalEmail
+) => {
+    const resetUrl =
+        buildExpertPasswordResetUrl(resetToken);
+
+    const safeUrl = resetUrl
+        .replace(/&/g, "&amp;")
+        .replace(/"/g, "&quot;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+
+    const result = await sendEmail({
+        userId,
+        recipientEmail,
+        recipientName: displayName || null,
+
+        emailType:
+            BOOKING_EMAIL_TYPES.EXPERT_PASSWORD_RESET,
+
+        subject: "Reset your Unwind Expert password",
+
+        htmlContent: `
+            <div style="
+                max-width:560px;
+                margin:auto;
+                padding:32px;
+                font-family:Arial,sans-serif;
+                color:#172033;
+            ">
+                <h2>Unwind Expert</h2>
+
+                <h3>Password reset request</h3>
+
+                <p>
+                    We received a request to reset
+                    your expert account password.
+                </p>
+
+                <p>
+                    Use the link below to create
+                    a new password.
+                </p>
+
+                <a href="${safeUrl}"
+                   style="
+                       display:inline-block;
+                       padding:14px 24px;
+                       background:#1558C9;
+                       color:#ffffff;
+                       border-radius:8px;
+                       text-decoration:none;
+                   ">
+                    Reset password
+                </a>
+
+                <p>
+                    This link expires in 15 minutes
+                    and can only be used once.
+                </p>
+
+                <p>
+                    If you did not request this,
+                    you can ignore this email.
+                </p>
+
+                <hr />
+
+                <p>
+                    Project Unwind — Expert Services
+                </p>
+            </div>
+        `,
+
+        textContent: [
+            "Reset your Unwind Expert password.",
+            "",
+            resetUrl,
+            "",
+            "This link expires in 15 minutes.",
+            "If you did not request this, ignore this email."
+        ].join("\n")
+    });
 
     return {
         success: result.success === true,
