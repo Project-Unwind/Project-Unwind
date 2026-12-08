@@ -133,16 +133,38 @@ export async function sendTransactionalEmail({
       messageId: result.messageId
     };
   } catch (error) {
-    const failureReason =
-      error?.body?.message ||
-      error?.response?.body?.message ||
-      error?.message ||
-      "Email delivery failed";
+    const sensitiveEmailTypes = new Set([
+      "email_verification",
+      "password_reset",
+      "two_factor_otp",
+      "email_change",
+      "journal_pin_reset",
+      "account_deletion",
+      "booking_expert_invitation",
+      "booking_expert_account_setup",
+      "booking_expert_password_reset"
+    ]);
+
+    const isSensitive =
+      sensitiveEmailTypes.has(emailType);
+
+    const failureReason = isSensitive
+      ? "Sensitive transactional email delivery failed"
+      : (
+          error?.body?.message ||
+          error?.response?.body?.message ||
+          error?.message ||
+          "Email delivery failed"
+        );
 
     await markEmailFailed(
       emailLog.email_log_id,
       failureReason
     );
+
+    if (isSensitive) {
+      throw new Error(failureReason);
+    }
 
     throw error;
   }
