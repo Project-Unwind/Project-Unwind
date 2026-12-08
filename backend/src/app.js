@@ -149,6 +149,8 @@ import {
   errorHandler
 } from "./middleware/errorHandler.js";
 
+import expertAuthRoutes from "./routes/booking/expertAuth.routes.js";
+
 // =====================================================
 // Application Configuration
 // =====================================================
@@ -707,6 +709,11 @@ app.use(
     "/api/booking/expert",
     expertOnboardingRoutes
   )
+);
+
+app.use(
+    "/api/booking/expert/auth",
+    expertAuthRoutes
 );
 /*
 |--------------------------------------------------------------------------
