@@ -12,7 +12,21 @@ import {
     logoutAllExpertDevices,
     revokeExpertDevice
 } from "../../services/booking/expertSession.service.js";
+import {
+    generateExpertPasskeyRegistration,
+    verifyExpertPasskeyRegistration
+} from "../../services/booking/expertPasskeyRegistration.service.js";
 
+import {
+    generateExpertPasskeyAuthentication,
+    verifyExpertPasskeyAuthentication
+} from "../../services/booking/expertPasskeyAuthentication.service.js";
+
+import {
+    getExpertPasskeys,
+    updateExpertPasskeyName,
+    removeExpertPasskey
+} from "../../services/booking/expertPasskeyManagement.service.js";
 import {
     requestExpertPasswordReset,
     resetExpertPassword
@@ -298,6 +312,215 @@ export const expertResetPassword = async (
             });
 
         clearExpertRefreshCookie(res);
+
+        return res.status(200).json({
+            success: true,
+            data
+        });
+
+    } catch (error) {
+        next(error);
+    }
+};
+
+// ============================================
+// PASSKEY REGISTRATION OPTIONS
+// ============================================
+
+export const expertPasskeyRegistrationOptions =
+async (req, res, next) => {
+
+    try {
+
+        const data =
+            await generateExpertPasskeyRegistration({
+                ...req.expert,
+                password: req.body.password
+            });
+
+        return res.status(200).json({
+            success: true,
+            data
+        });
+
+    } catch (error) {
+        next(error);
+    }
+};
+
+
+// ============================================
+// VERIFY PASSKEY REGISTRATION
+// ============================================
+
+export const expertPasskeyRegistrationVerify =
+async (req, res, next) => {
+
+    try {
+
+        const data =
+            await verifyExpertPasskeyRegistration({
+                ...req.expert,
+
+                response: req.body.response,
+
+                deviceName: req.body.deviceName
+            });
+
+        return res.status(201).json({
+            success: true,
+            data
+        });
+
+    } catch (error) {
+        next(error);
+    }
+};
+
+
+// ============================================
+// PASSKEY AUTHENTICATION OPTIONS
+// ============================================
+
+export const expertPasskeyAuthenticationOptions =
+async (req, res, next) => {
+
+    try {
+
+        const data =
+            await generateExpertPasskeyAuthentication({
+                username: req.body.username
+            });
+
+        return res.status(200).json({
+            success: true,
+            data
+        });
+
+    } catch (error) {
+        next(error);
+    }
+};
+
+
+// ============================================
+// VERIFY PASSKEY AUTHENTICATION
+// ============================================
+
+export const expertPasskeyAuthenticationVerify =
+async (req, res, next) => {
+
+    try {
+
+        const auth =
+            await verifyExpertPasskeyAuthentication({
+
+                response: req.body.response,
+
+                device: {
+                    deviceName:
+                        req.body.deviceName,
+
+                    browser:
+                        req.body.browser,
+
+                    operatingSystem:
+                        req.body.operatingSystem,
+
+                    ipAddress: req.ip,
+
+                    userAgent:
+                        req.get("User-Agent")
+                }
+            });
+
+        return sendAuthResponse(res, auth);
+
+    } catch (error) {
+        next(error);
+    }
+};
+
+
+// ============================================
+// LIST PASSKEYS
+// ============================================
+
+export const expertPasskeys =
+async (req, res, next) => {
+
+    try {
+
+        const data =
+            await getExpertPasskeys(req.expert);
+
+        return res.status(200).json({
+            success: true,
+            data
+        });
+
+    } catch (error) {
+        next(error);
+    }
+};
+
+
+// ============================================
+// RENAME PASSKEY
+// ============================================
+
+export const expertRenamePasskey =
+async (req, res, next) => {
+
+    try {
+
+        const data =
+            await updateExpertPasskeyName({
+
+                ...req.expert,
+
+                passkeyId:
+                    req.params.passkeyId,
+
+                deviceName:
+                    req.body.deviceName
+            });
+
+        return res.status(200).json({
+            success: true,
+            data
+        });
+
+    } catch (error) {
+        next(error);
+    }
+};
+
+
+// ============================================
+// REVOKE PASSKEY
+// ============================================
+
+export const expertRevokePasskey =
+async (req, res, next) => {
+
+    try {
+
+        const data =
+            await removeExpertPasskey({
+
+                ...req.expert,
+
+                passkeyId:
+                    req.params.passkeyId,
+
+                password:
+                    req.body.password
+            });
+
+        if (data.currentSessionRevoked) {
+            clearExpertRefreshCookie(res);
+        }
 
         return res.status(200).json({
             success: true,
