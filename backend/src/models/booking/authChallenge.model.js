@@ -9,6 +9,7 @@ import pool from "../../config/database.js";
 const CHALLENGE_FIELDS = `
     challenge_id,
     expert_id,
+    session_id,
     challenge_type,
     email_identity_version,
     expires_at,
@@ -36,12 +37,13 @@ const requireTransaction = (db) => {
 
 export const createAuthChallenge = async (
     {
-        expertId = null,
-        challengeHash,
-        challengeType,
-        emailIdentityVersion = null,
-        expiryMinutes
-    },
+    expertId = null,
+    sessionId = null,
+    challengeHash,
+    challengeType,
+    emailIdentityVersion = null,
+    expiryMinutes
+},
     db = pool
 ) => {
     if (
@@ -86,40 +88,84 @@ export const createAuthChallenge = async (
             "Invalid email identity version"
         );
     }
+if (
+    challengeType === "passkey_registration" ||
+    challengeType === "passkey_authentication"
+) {
+    requireTransaction(db);
 
-    const query = `
-        WITH challenge_clock AS MATERIALIZED (
-            SELECT clock_timestamp() AS issued_at
-        )
+    if (!/^[a-f0-9]{64}$/.test(challengeHash)) {
+        throw new Error("Invalid passkey challenge hash");
+    }
 
-        INSERT INTO booking_expert_auth_challenges (
-            expert_id,
-            challenge_hash,
-            challenge_type,
-            email_identity_version,
-            expires_at,
-            created_at
-        )
+    if (challengeType === "passkey_registration") {
+        if (
+            !expertId ||
+            !sessionId ||
+            !emailIdentityVersion
+        ) {
+            throw new Error(
+                "Passkey registration requires expert, session and email identity"
+            );
+        }
+    }
 
-        SELECT
-            $1,
-            $2,
-            $3,
-            $5::bigint,
-            issued_at + make_interval(mins => $4::integer),
-            issued_at
-        FROM challenge_clock
+    if (challengeType === "passkey_authentication") {
+        if (
+            sessionId !== null ||
+            Boolean(expertId) !== Boolean(emailIdentityVersion)
+        ) {
+            throw new Error(
+                "Invalid passkey authentication challenge binding"
+            );
+        }
+    }
+}
 
-        RETURNING ${CHALLENGE_FIELDS}
-    `;
+if (
+    sessionId !== null &&
+    challengeType !== "passkey_registration"
+) {
+    throw new Error(
+        "Session binding is restricted to passkey registration"
+    );
+}
+   const query = `
+    WITH challenge_clock AS MATERIALIZED (
+        SELECT clock_timestamp() AS issued_at
+    )
 
-    const { rows } = await db.query(query, [
-        expertId,
-        challengeHash,
-        challengeType,
-        expiryMinutes,
-        emailIdentityVersion
-    ]);
+    INSERT INTO booking_expert_auth_challenges (
+        expert_id,
+        challenge_hash,
+        challenge_type,
+        email_identity_version,
+        expires_at,
+        created_at,
+        session_id
+    )
+
+    SELECT
+        $1,
+        $2,
+        $3,
+        $5::bigint,
+        issued_at + make_interval(mins => $4::integer),
+        issued_at,
+        $6
+    FROM challenge_clock
+
+    RETURNING ${CHALLENGE_FIELDS}
+`;
+
+const { rows } = await db.query(query, [
+    expertId,
+    challengeHash,
+    challengeType,
+    expiryMinutes,
+    emailIdentityVersion,
+    sessionId
+]);
 
     return rows[0];
 };
