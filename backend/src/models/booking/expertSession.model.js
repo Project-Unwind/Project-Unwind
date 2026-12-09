@@ -134,6 +134,7 @@ export const createExpertSession = async (
         emailIdentityVersion,
         expiresAt,
         authenticationMethod = "password",
+        passkeyId = null,
         deviceName = null,
         browser = null,
         operatingSystem = null,
@@ -142,6 +143,7 @@ export const createExpertSession = async (
     },
     db
 ) => {
+
     const { rows } = await db.query(
         `
         INSERT INTO booking_expert_auth_sessions (
@@ -155,17 +157,19 @@ export const createExpertSession = async (
             browser,
             operating_system,
             ip_address,
-            user_agent
+            user_agent,
+            passkey_id
         )
         VALUES (
             $1, $2, $3, $4, $5, $6,
-            $7, $8, $9, $10, $11
+            $7, $8, $9, $10, $11, $12
         )
         RETURNING
             session_id,
             expert_id,
             expires_at,
             authentication_method,
+            passkey_id,
             created_at
         `,
         [
@@ -179,7 +183,8 @@ export const createExpertSession = async (
             browser,
             operatingSystem,
             ipAddress,
-            userAgent
+            userAgent,
+            passkeyId
         ]
     );
 
@@ -241,7 +246,8 @@ export const lockExpertSession = async (
             email_identity_version,
             expires_at,
             revoked_at,
-            authentication_method
+authentication_method,
+passkey_id
         FROM booking_expert_auth_sessions
         WHERE session_id = $1
           AND expert_id = $2
