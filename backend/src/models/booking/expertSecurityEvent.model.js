@@ -2,14 +2,41 @@ import pool from "../../config/database.js";
 
 export const EXPERT_SECURITY_EVENTS = Object.freeze({
     LOGIN_SUCCESS: "login_success",
+
     REFRESH_TOKEN_REUSE: "refresh_token_reuse",
+
     SESSION_LOGOUT: "session_logout",
+
     ALL_SESSIONS_REVOKED: "all_sessions_revoked",
+
     DEVICE_REVOKED: "device_revoked",
-    PASSWORD_RESET_REQUESTED: "password_reset_requested",
-    PASSWORD_RESET_COMPLETED: "password_reset_completed",
-    EMAIL_IDENTITY_INVALIDATED: "email_identity_invalidated",
-    ACCOUNT_INELIGIBLE: "account_ineligible"
+
+    PASSWORD_RESET_REQUESTED:
+        "password_reset_requested",
+
+    PASSWORD_RESET_COMPLETED:
+        "password_reset_completed",
+
+    EMAIL_IDENTITY_INVALIDATED:
+        "email_identity_invalidated",
+
+    ACCOUNT_INELIGIBLE:
+        "account_ineligible",
+
+    PASSKEY_REGISTERED:
+        "passkey_registered",
+
+    PASSKEY_LOGIN_SUCCESS:
+        "passkey_login_success",
+
+    PASSKEY_RENAMED:
+        "passkey_renamed",
+
+    PASSKEY_REVOKED:
+        "passkey_revoked",
+
+    PASSKEY_COUNTER_ANOMALY:
+        "passkey_counter_anomaly"
 });
 
 const allowedEvents = new Set(
