@@ -31,7 +31,25 @@ import {
     expertForgotPassword,
     expertResetPassword
 } from "../../controllers/booking/expertAuth.controller.js";
+import {
+    expertPasskeyRegistrationOptionsSchema,
+    expertPasskeyRegistrationVerifySchema,
+    expertPasskeyAuthenticationOptionsSchema,
+    expertPasskeyAuthenticationVerifySchema,
+    expertPasskeyParamsSchema,
+    expertPasskeyRenameSchema,
+    expertPasskeyRevokeSchema
+} from "../../validators/booking/expertPasskey.validator.js";
 
+import {
+    expertPasskeyRegistrationOptions,
+    expertPasskeyRegistrationVerify,
+    expertPasskeyAuthenticationOptions,
+    expertPasskeyAuthenticationVerify,
+    expertPasskeys,
+    expertRenamePasskey,
+    expertRevokePasskey
+} from "../../controllers/booking/expertAuth.controller.js";
 
 const router = express.Router();
 
@@ -103,7 +121,63 @@ const resetPasswordLimiter = createLimiter(
     10,
     "Too many password reset attempts."
 );
+// ============================================
+// PASSKEY RATE LIMITERS
+// ============================================
 
+const passkeyAuthenticationOptionsLimiter =
+    createLimiter(
+        60 * 1000,
+        15,
+        "Too many passkey authentication requests."
+    );
+
+const passkeyAuthenticationVerifyLimiter =
+    createLimiter(
+        15 * 60 * 1000,
+        20,
+        "Too many passkey authentication attempts."
+    );
+
+const passkeyPasswordIpLimiter =
+    createLimiter(
+        15 * 60 * 1000,
+        20,
+        "Too many credential security requests."
+    );
+
+const passkeyPasswordExpertLimiter =
+    createLimiter(
+        15 * 60 * 1000,
+        10,
+        "Too many credential security requests.",
+        {
+            keyGenerator: (req) =>
+                req.expert.expertId
+        }
+    );
+
+const passkeyRegistrationVerifyLimiter =
+    createLimiter(
+        60 * 1000,
+        10,
+        "Too many passkey registration attempts.",
+        {
+            keyGenerator: (req) =>
+                req.expert.expertId
+        }
+    );
+
+const passkeyManagementLimiter =
+    createLimiter(
+        60 * 1000,
+        30,
+        "Too many passkey management requests.",
+        {
+            keyGenerator: (req) =>
+                req.expert.expertId
+        }
+    );
 const protectedLimiter = createLimiter(
     60 * 1000,
     120,
@@ -203,7 +277,35 @@ router.post(
 // ============================================
 // PROTECTED AUTHENTICATION ROUTES
 // ============================================
+// ============================================
+// PUBLIC PASSKEY AUTHENTICATION
+// ============================================
 
+router.post(
+    "/passkeys/authenticate/options",
+
+    passkeyAuthenticationOptionsLimiter,
+
+    validate({
+        body:
+            expertPasskeyAuthenticationOptionsSchema
+    }),
+
+    expertPasskeyAuthenticationOptions
+);
+
+router.post(
+    "/passkeys/authenticate/verify",
+
+    passkeyAuthenticationVerifyLimiter,
+
+    validate({
+        body:
+            expertPasskeyAuthenticationVerifySchema
+    }),
+
+    expertPasskeyAuthenticationVerify
+);
 router.use(
     protectedLimiter,
     authenticateExpert
@@ -239,5 +341,78 @@ router.delete(
     expertRevokeSession
 );
 
+// ============================================
+// PROTECTED PASSKEY REGISTRATION
+// ============================================
 
+router.post(
+    "/passkeys/register/options",
+
+    passkeyPasswordIpLimiter,
+
+    passkeyPasswordExpertLimiter,
+
+    validate({
+        body:
+            expertPasskeyRegistrationOptionsSchema
+    }),
+
+    expertPasskeyRegistrationOptions
+);
+
+router.post(
+    "/passkeys/register/verify",
+
+    passkeyRegistrationVerifyLimiter,
+
+    validate({
+        body:
+            expertPasskeyRegistrationVerifySchema
+    }),
+
+    expertPasskeyRegistrationVerify
+);
+
+
+// ============================================
+// PROTECTED PASSKEY MANAGEMENT
+// ============================================
+
+router.get(
+    "/passkeys",
+
+    passkeyManagementLimiter,
+
+    expertPasskeys
+);
+
+router.patch(
+    "/passkeys/:passkeyId",
+
+    passkeyManagementLimiter,
+
+    validate({
+        params: expertPasskeyParamsSchema,
+
+        body: expertPasskeyRenameSchema
+    }),
+
+    expertRenamePasskey
+);
+
+router.delete(
+    "/passkeys/:passkeyId",
+
+    passkeyPasswordIpLimiter,
+
+    passkeyPasswordExpertLimiter,
+
+    validate({
+        params: expertPasskeyParamsSchema,
+
+        body: expertPasskeyRevokeSchema
+    }),
+
+    expertRevokePasskey
+);
 export default router;
