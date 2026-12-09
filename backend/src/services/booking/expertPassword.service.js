@@ -26,7 +26,9 @@ import {
     invalidateExpertChallenges,
     findLatestExpertChallenge
 } from "../../models/booking/authChallenge.model.js";
-
+import {
+    revokeAllExpertPasskeys
+} from "../../models/booking/expertPasskey.model.js";
 import {
     isExpertAuthEligible,
     expertIdentityVersionsMatch
@@ -405,6 +407,10 @@ export const resetExpertPassword = async ({
                 "password_reset",
                 db
             );
+            await revokeAllExpertPasskeys(
+    expert.expert_id,
+    db
+);
 
         await createExpertSecurityEvent(
             {
