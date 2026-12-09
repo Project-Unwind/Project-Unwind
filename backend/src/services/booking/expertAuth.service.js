@@ -214,7 +214,120 @@ const buildAuthResponse = ({
     };
 };
 
+// ============================================
+// SHARED AUTHENTICATED EXPERT SESSION
+//
+// Caller must verify authentication proof
+// and hold expert and user identity locks.
+// ============================================
 
+export const issueAuthenticatedExpertSession = async (
+    {
+        expert,
+        authenticationMethod = "password",
+        passkeyId = null,
+        device = {}
+    },
+    db
+) => {
+
+    validateExpertAuthConfiguration();
+
+    if (!isExpertAuthEligible(expert)) {
+        throw invalidSession();
+    }
+
+    if (
+        !["password", "passkey"].includes(
+            authenticationMethod
+        ) ||
+        (
+            authenticationMethod === "password" &&
+            passkeyId !== null
+        ) ||
+        (
+            authenticationMethod === "passkey" &&
+            !passkeyId
+        )
+    ) {
+        throw new Error(
+            "Invalid authentication method binding"
+        );
+    }
+
+    const metadata = sanitizeDeviceMetadata(device);
+
+    const databaseNow =
+        await getExpertDatabaseTime(db);
+
+    const sessionId = crypto.randomUUID();
+
+    const sessionExpiresAt = new Date(
+        Math.floor(databaseNow.getTime() / 1000) *
+            1000 +
+        EXPERT_AUTH_CONFIG.SESSION_LIFETIME_SECONDS *
+            1000
+    );
+
+    const refresh = generateExpertRefreshToken({
+        expertId: expert.expert_id,
+        sessionId,
+        generation: 0,
+        sessionExpiresAt
+    });
+
+    await createExpertSession(
+        {
+            sessionId,
+            expertId: expert.expert_id,
+
+            refreshTokenHash: refresh.tokenHash,
+
+            emailIdentityVersion:
+                expert.email_identity_version,
+
+            expiresAt: sessionExpiresAt,
+
+            authenticationMethod,
+            passkeyId,
+
+            ...metadata
+        },
+        db
+    );
+
+    await createExpertRefreshTokenRecord(
+        {
+            sessionId,
+            tokenHash: refresh.tokenHash,
+            generation: refresh.generation,
+            expiresAt: refresh.expiresAt
+        },
+        db
+    );
+
+    await createExpertSecurityEvent(
+        {
+            expertId: expert.expert_id,
+            sessionId,
+
+            eventType:
+                authenticationMethod === "passkey"
+                    ? EXPERT_SECURITY_EVENTS
+                        .PASSKEY_LOGIN_SUCCESS
+                    : EXPERT_SECURITY_EVENTS
+                        .LOGIN_SUCCESS
+        },
+        db
+    );
+
+    return buildAuthResponse({
+        expert,
+        sessionId,
+        sessionExpiresAt,
+        refreshToken: refresh.token
+    });
+};
 // ============================================
 // EXPERT PASSWORD LOGIN
 // ============================================
@@ -224,6 +337,7 @@ export const loginExpert = async ({
     password,
     device = {}
 }) => {
+
     validateExpertAuthConfiguration();
 
     if (
@@ -248,9 +362,6 @@ export const loginExpert = async ({
         credentials?.expert_password_hash ||
         await getDummyPasswordHash();
 
-    // Perform expensive bcrypt verification
-    // outside the database transaction.
-
     const passwordMatches = await bcrypt.compare(
         password,
         passwordHash
@@ -264,17 +375,12 @@ export const loginExpert = async ({
         throw invalidCredentials();
     }
 
-    const metadata = sanitizeDeviceMetadata(device);
-
     return withExpertTransaction(async (db) => {
 
         const expert = await lockExpertAuthIdentity(
             credentials.expert_id,
             db
         );
-
-        // Recheck credentials after acquiring locks.
-        // Prevent login using a concurrently changed password.
 
         if (
             !isExpertAuthEligible(expert) ||
@@ -286,63 +392,14 @@ export const loginExpert = async ({
             throw invalidCredentials();
         }
 
-        const databaseNow =
-            await getExpertDatabaseTime(db);
-
-        const sessionId = crypto.randomUUID();
-
-        const sessionExpiresAt = new Date(
-            Math.floor(databaseNow.getTime() / 1000) *
-                1000 +
-            EXPERT_AUTH_CONFIG.SESSION_LIFETIME_SECONDS *
-                1000
-        );
-
-        const refresh = generateExpertRefreshToken({
-            expertId: expert.expert_id,
-            sessionId,
-            generation: 0,
-            sessionExpiresAt
-        });
-
-        await createExpertSession(
+        return issueAuthenticatedExpertSession(
             {
-                sessionId,
-                expertId: expert.expert_id,
-                refreshTokenHash: refresh.tokenHash,
-                emailIdentityVersion:
-                    expert.email_identity_version,
-                expiresAt: sessionExpiresAt,
+                expert,
                 authenticationMethod: "password",
-                ...metadata
+                device
             },
             db
         );
-
-        await createExpertRefreshTokenRecord(
-            {
-                sessionId,
-                tokenHash: refresh.tokenHash,
-                generation: refresh.generation,
-                expiresAt: refresh.expiresAt
-            },
-            db
-        );
-await createExpertSecurityEvent(
-    {
-        expertId: expert.expert_id,
-        sessionId,
-        eventType:
-            EXPERT_SECURITY_EVENTS.LOGIN_SUCCESS
-    },
-    db
-);
-        return buildAuthResponse({
-            expert,
-            sessionId,
-            sessionExpiresAt,
-            refreshToken: refresh.token
-        });
     });
 };
 
