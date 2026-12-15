@@ -6,7 +6,6 @@ import {
     findEligibleUserByEmail,
     findExpertByUserId,
     findExpertWithUserDetails,
-    createExpert,
     lockExpertById,
     lockUserIdentityById,
     resetExpertOnboarding
@@ -29,7 +28,11 @@ import {
 import {
     createPasswordHash
 } from "../password.service.js";
-
+import {
+    provisionApprovedExpert,
+    mapProvisioningError,
+    assertExpertProvisioningAuthorization
+} from "./expertProvisioning.service.js";
 import {
     setupExpertPasswordSchema
 } from "../../validators/booking/onboarding.validator.js";
@@ -312,7 +315,78 @@ const issueInvitation = async ({
 // ============================================
 // SEND EMAIL AFTER TRANSACTION COMMIT
 // ============================================
+// ============================================
+// SAFE POST-COMMIT EMAIL DELIVERY
+// ============================================
 
+const deliverOnboardingEmail = async ({
+    sendEmail,
+    payload,
+    referenceId,
+    emailPurpose
+}) => {
+
+    try {
+
+        const result = await sendEmail(payload);
+
+        const emailSent =
+            result?.success === true;
+
+        return {
+            emailSent,
+
+            emailDeliveryStatus:
+                emailSent
+                    ? "sent"
+                    : "unknown",
+
+            emailTrackingPersisted:
+                typeof result?.trackingPersisted === "boolean"
+                    ? result.trackingPersisted
+                    : null,
+
+            emailRecoveryRequired:
+                !emailSent
+        };
+
+    } catch (error) {
+
+        const failureCode =
+            error?.code;
+
+        const deliveryStatus =
+            failureCode === "EMAIL_PROVIDER_REJECTED"
+                ? "failed"
+                : failureCode === "EMAIL_LOG_CREATION_FAILED"
+                    ? "not_sent"
+                    : "unknown";
+
+        console.error(
+            "[BOOKING] Onboarding email delivery issue",
+            {
+                referenceId,
+                emailPurpose,
+                deliveryStatus
+            }
+        );
+
+        return {
+            emailSent: false,
+
+            emailDeliveryStatus:
+                deliveryStatus,
+
+            emailTrackingPersisted:
+                null,
+
+            emailRecoveryRequired:
+                true
+        };
+
+    }
+
+};
 
 const deliverInvitation = async (
     {
@@ -323,36 +397,73 @@ const deliverInvitation = async (
     },
     sendInvitation = sendExpertInvitationEmail
 ) => {
-    let emailSent = false;
 
-    try {
-        const result = await sendInvitation({
-            userId: expert.user_id,
-            recipientEmail: user.email,
-            displayName: expert.display_name,
-            invitationId: invitation.invitation_id,
-            otp
+    const delivery =
+        await deliverOnboardingEmail({
+
+            sendEmail:
+                sendInvitation,
+
+            referenceId:
+                invitation.invitation_id,
+
+            emailPurpose:
+                "expert_invitation",
+
+            payload: {
+
+                userId:
+                    expert.user_id,
+
+                recipientEmail:
+                    user.email,
+
+                displayName:
+                    expert.display_name,
+
+                invitationId:
+                    invitation.invitation_id,
+
+                otp
+
+            }
+
         });
 
-        emailSent = result.success === true;
-
-    } catch {
-        console.error(
-            "[BOOKING] Expert invitation delivery failed",
-            {
-                invitationId: invitation.invitation_id
-            }
-        );
-    }
-
     return {
-        expertId: expert.expert_id,
-        invitationId: invitation.invitation_id,
-        displayName: expert.display_name,
-        onboardingStatus: expert.onboarding_status,
-        expiresAt: invitation.expires_at,
-        emailSent
+
+        expertId:
+            expert.expert_id,
+
+        invitationId:
+            invitation.invitation_id,
+
+        displayName:
+            expert.display_name,
+
+        onboardingStatus:
+            expert.onboarding_status,
+
+        expiresAt:
+            invitation.expires_at,
+
+        provisioningCompleted:
+            true,
+
+        ...delivery,
+
+        recoveryAction:
+            delivery.emailRecoveryRequired
+                ? "resend_invitation"
+                : null,
+
+        message:
+            delivery.emailSent
+                ? "Expert invitation accepted for delivery"
+                : "Expert provisioning completed. Email delivery could not be confirmed."
+
     };
+
 };
 
 
@@ -362,169 +473,265 @@ const deliverInvitation = async (
 // ============================================
 
 
+// ============================================
+// INVITE DATABASE-AUTHORIZED EXPERT
+// ============================================
+
 export const inviteExpert = async (
     {
         adminUserId,
-        email,
-        displayName,
-        specialization = null,
-        bio = null,
+        adminSessionId,
+        grantId,
         ipAddress = null
     },
     {
         sendInvitation = sendExpertInvitationEmail
     } = {}
 ) => {
+
     let result;
 
     try {
+
         result = await withTransaction(async (db) => {
-            const normalizedEmail =
-                email.trim().toLowerCase();
 
-            const candidate =
-                await findEligibleUserByEmail(
-                    normalizedEmail,
-                    db
-                );
+            // ========================================
+            // DATABASE-AUTHORIZED EXPERT PROVISIONING
+            // ========================================
 
-            assertExpertEligibility(candidate);
-
-            const user =
-                await lockUserIdentityById(
-                    candidate.user_id,
-                    db
-                );
-
-            assertExpertEligibility(user);
-
-            // Ensure the email did not change
-            // between lookup and row locking.
-
-            if (
-                user.email.trim().toLowerCase() !==
-                normalizedEmail
-            ) {
-                throw new AppError(
-                    "The member's email identity has changed. Please try again.",
-                    409
-                );
-            }
-
-            const existingExpert =
-                await findExpertByUserId(
-                    user.user_id,
-                    db
-                );
-
-            if (existingExpert) {
-                throw new AppError(
-                    "An expert account already exists for this member",
-                    409
-                );
-            }
-
-            const expert = await createExpert({
-                userId: user.user_id,
-
-                displayName: resolveDisplayName(
-                    displayName,
-                    user
-                ),
-
-                specialization,
-                bio
-            }, db);
-
-           const {
-    invitation,
-    otp
-} = await issueInvitation({
-    expertId: expert.expert_id,
-    adminUserId,
-
-    emailIdentityVersion:
-        user.email_identity_version,
-
-    db
-});
-
-
-// ============================================
-// RECORD EXPERT INVITATION AUDIT
-// ============================================
-
-await createBookingAuditLog(
+         const {
+    expert,
+    user,
+    profile
+} = await provisionApprovedExpert(
     {
-        adminId: adminUserId,
-
-        action:
-            BOOKING_AUDIT_ACTIONS.EXPERT_INVITED,
-
-        targetType:
-            BOOKING_AUDIT_TARGETS.EXPERT,
-
-        targetId:
-            expert.expert_id,
-
-        reason:
-            "Expert onboarding initiated",
-
-        oldValue: null,
-
-        newValue: {
-            onboarding_status:
-                expert.onboarding_status,
-
-            invitation_status:
-                invitation.status,
-
-            is_listed:
-                expert.is_listed
-        },
-
-        metadata: {
-            expert_id:
-                expert.expert_id,
-
-            invitation_id:
-                invitation.invitation_id,
-
-            linked_user_id:
-                expert.user_id,
-
-            expires_at:
-                invitation.expires_at
-        },
-
-        ipAddress
+        grantId,
+        adminUserId,
+        adminSessionId
     },
     db
 );
 
-return {
+assertExpertEligibility(user);
+
+
+// Ensure professional profile initialization
+// completed before issuing the invitation.
+
+if (
+    !profile ||
+    !profile.profileId ||
+    !profile.revisionId ||
+    !profile.sourceApplicationId ||
+    !profile.sourceApplicationRevisionId ||
+    profile.revisionNumber !== 1 ||
+    profile.publicationStatus !== "unpublished" ||
+    expert.is_listed !== false
+) {
+
+    throw new AppError(
+        "Expert professional profile initialization is incomplete",
+        500
+    );
+
+}
+
+
+            // ========================================
+            // CREATE INITIAL ONBOARDING INVITATION
+            // ========================================
+
+            const {
+                invitation,
+                otp
+            } = await issueInvitation({
+
+                expertId:
+                    expert.expert_id,
+
+                adminUserId,
+
+                emailIdentityVersion:
+                    user.email_identity_version,
+
+                db
+
+            });
+
+
+            if (!invitation) {
+
+                throw new AppError(
+                    "Expert invitation could not be created",
+                    500
+                );
+
+            }
+
+
+            // ========================================
+            // RECORD TRANSACTIONAL AUDIT
+            // ========================================
+
+            await createBookingAuditLog(
+                {
+                    adminId:
+                        adminUserId,
+
+                    action:
+                        BOOKING_AUDIT_ACTIONS.EXPERT_INVITED,
+
+                    targetType:
+                        BOOKING_AUDIT_TARGETS.EXPERT,
+
+                    targetId:
+                        expert.expert_id,
+
+                 reason:
+    "Database-authorized expert onboarding and professional profile initialization completed",
+
+oldValue:
+    null,
+
+newValue: {
+
+    onboarding_status:
+        expert.onboarding_status,
+
+    invitation_status:
+        invitation.status,
+
+    is_listed:
+        expert.is_listed,
+
+    profile_initialized:
+        true,
+
+    profile_publication_status:
+        profile.publicationStatus,
+
+    profile_revision_number:
+        profile.revisionNumber
+
+},
+
+metadata: {
+
+    grant_id:
+        grantId,
+
+    expert_id:
+        expert.expert_id,
+
+    invitation_id:
+        invitation.invitation_id,
+
+    linked_user_id:
+        expert.user_id,
+
+    admin_session_id:
+        adminSessionId,
+
+    expires_at:
+        invitation.expires_at,
+
+    provisioning_source:
+        "database_authorized_access_grant",
+
+    source_application_id:
+        profile.sourceApplicationId,
+
+    source_application_revision_id:
+        profile.sourceApplicationRevisionId,
+
+    profile_id:
+        profile.profileId,
+
+    profile_revision_id:
+        profile.revisionId,
+
+    inherited_qualifications:
+        profile.inheritedQualifications,
+
+    inherited_credentials:
+        profile.inheritedCredentials,
+
+    inherited_documents:
+        profile.inheritedDocuments,
+
+    profile_publication_required:
+        true
+
+},
+                    ipAddress
+                },
+                db
+            );
+
+
+     return {
+
     expert,
+
     user,
+
+    profile,
+
     invitation,
+
     otp
+
 };
+
         });
 
     } catch (error) {
-        if (error.code === "23505") {
-            throw new AppError(
-                "An expert account or invitation already exists",
-                409
-            );
-        }
 
-        throw error;
+        throw mapProvisioningError(error);
+
     }
 
-    return deliverInvitation(
+
+    // ============================================
+    // DELIVER EMAIL ONLY AFTER SUCCESSFUL COMMIT
+    // ============================================
+
+  const deliveryResult =
+    await deliverInvitation(
         result,
         sendInvitation
     );
+
+return {
+
+    ...deliveryResult,
+
+    profileInitialized:
+        true,
+
+    profileId:
+        result.profile.profileId,
+
+    profileRevisionId:
+        result.profile.revisionId,
+
+    profilePublicationStatus:
+        result.profile.publicationStatus,
+
+    profilePublicationRequired:
+        true,
+
+    inheritedQualifications:
+        result.profile.inheritedQualifications,
+
+    inheritedCredentials:
+        result.profile.inheritedCredentials,
+
+    inheritedDocuments:
+        result.profile.inheritedDocuments
+
+};
+
 };
 
 
@@ -651,12 +858,17 @@ export const resendExpertInvitation = async (
                 db
             );
 
-        assertExpertEligibility(user);
+              assertExpertEligibility(user);
 
-const previousOnboardingStatus =
-    expert.onboarding_status;
+        await assertExpertProvisioningAuthorization(
+            expert.expert_id,
+            db
+        );
 
-const requiresRestart =
+        const previousOnboardingStatus =
+            expert.onboarding_status;
+
+        const requiresRestart =
             expert.onboarding_status === "otp_verified" &&
             !emailIdentityVersionsMatch(
                 expert.verified_email_version,
@@ -1156,35 +1368,68 @@ const deliverAccountSetup = async (
     },
     sendSetup = sendExpertAccountSetupEmail
 ) => {
-    let emailSent = false;
 
-    try {
-        const result = await sendSetup({
-            userId: expert.user_id,
-            recipientEmail: user.email,
-            displayName: expert.display_name,
-            expertUsername:
-                expert.expert_username,
-            setupToken: challenge.setupToken
+    const delivery =
+        await deliverOnboardingEmail({
+
+            sendEmail:
+                sendSetup,
+
+            referenceId:
+                challenge.challengeId,
+
+            emailPurpose:
+                "expert_account_setup",
+
+            payload: {
+
+                userId:
+                    expert.user_id,
+
+                recipientEmail:
+                    user.email,
+
+                displayName:
+                    expert.display_name,
+
+                expertUsername:
+                    expert.expert_username,
+
+                setupToken:
+                    challenge.setupToken
+
+            }
+
         });
 
-        emailSent = result.success === true;
-
-    } catch {
-        console.error(
-            "[BOOKING] Expert account setup email failed",
-            {
-                expertId: expert.expert_id,
-                challengeId: challenge.challengeId
-            }
-        );
-    }
-
     return {
-        verified: true,
-        onboardingStatus: expert.onboarding_status,
-        emailSent
+
+        verified:
+            true,
+
+        onboardingStatus:
+            expert.onboarding_status,
+
+        expiresAt:
+            challenge.expiresAt,
+
+        passwordSetupRequired:
+            true,
+
+        ...delivery,
+
+        recoveryAction:
+            delivery.emailRecoveryRequired
+                ? "request_admin_setup_resend"
+                : null,
+
+        message:
+            delivery.emailSent
+                ? "Email verified. Password setup email accepted for delivery."
+                : "Email verified successfully. Contact an administrator to resend the password setup email if it does not arrive."
+
     };
+
 };
 
 
@@ -1311,7 +1556,12 @@ export const verifyExpertInvitation = async (
                 };
             }
 
-            assertExpertEligibility(user);
+                    assertExpertEligibility(user);
+
+            await assertExpertProvisioningAuthorization(
+                expert.expert_id,
+                db
+            );
 
             // Verify OTP using constant-time comparison.
 
@@ -1452,11 +1702,16 @@ export const resendExpertAccountSetup = async (
                     db
                 );
 
-            // Reject stale OTP verification.
+                          // Reject stale OTP verification.
 
             assertVerifiedExpertIdentity(
                 expert,
                 user
+            );
+
+            await assertExpertProvisioningAuthorization(
+                expert.expert_id,
+                db
             );
 
             const latestChallenge =
@@ -1740,11 +1995,16 @@ export const setupExpertPassword = async (
                 );
             }
 
-            // Verify the OTP-verified identity.
+                    // Verify the OTP-verified identity.
 
             assertVerifiedExpertIdentity(
                 expert,
                 user
+            );
+
+            await assertExpertProvisioningAuthorization(
+                expert.expert_id,
+                db
             );
 
             // Verify the setup token identity.
@@ -1826,11 +2086,17 @@ export const setupExpertPassword = async (
         onboardingStatus:
             activatedExpert.onboarding_status,
 
-        isListed:
-            activatedExpert.is_listed,
+       isListed:
+    activatedExpert.is_listed,
 
-        message:
-            "Expert account activated successfully"
+profileInitialized:
+    true,
+
+profilePublicationRequired:
+    true,
+
+message:
+    "Expert account activated successfully. Complete your professional profile and submit it for publication review."
     };
 };
 // ============================================
