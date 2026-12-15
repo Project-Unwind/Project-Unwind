@@ -32,3 +32,6 @@ Thumbs.db
 
 # Testing / coverage
 coverage/
+
+.env
+.env.test
