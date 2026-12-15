@@ -251,6 +251,20 @@ const WellnessToolkit =
     )
   );
 
+const BecomeExpertPage =
+  lazy(() =>
+    import(
+      "./pages/booking/BecomeExpertPage"
+    )
+  );
+
+const ExpertApplicationPage =
+  lazy(() =>
+    import(
+      "./pages/booking/ExpertApplicationPage"
+    )
+  );
+
 
 /*
 |--------------------------------------------------------------------------
@@ -538,10 +552,26 @@ function App() {
           |--------------------------------------------------------------------------
           */}
 
-          <Route
-            path="journal"
-            element={<JournalPage />}
-          />
+       <Route
+  path="journal"
+  element={<JournalPage />}
+/>
+
+{/*
+|--------------------------------------------------------------------------
+| Expert registration and application
+|--------------------------------------------------------------------------
+*/}
+
+<Route
+  path="become-an-expert"
+  element={<BecomeExpertPage />}
+/>
+
+<Route
+  path="expert-application"
+  element={<ExpertApplicationPage />}
+/>
 
           {/*
           |--------------------------------------------------------------------------
