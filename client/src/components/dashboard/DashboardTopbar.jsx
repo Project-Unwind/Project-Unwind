@@ -26,8 +26,10 @@ import {
   NotebookPen,
   Search,
   Settings,
-  ShieldCheck,
-  Sparkles,
+ ShieldCheck,
+BriefcaseBusiness,
+FileCheck,
+Sparkles,
   Users,
   Waves,
   Wind,
@@ -177,6 +179,18 @@ const pageTitles = {
     title: "Body scan",
     subtitle:
       "Notice sensations throughout your body."
+  },
+
+ "/dashboard/become-an-expert": {
+    title: "Become an Expert",
+    subtitle:
+      "Join UNWIND as a verified wellness professional."
+  },
+
+  "/dashboard/expert-application": {
+    title: "Expert Application",
+    subtitle:
+      "Manage your application, documents and verification status."
   },
 
   "/dashboard/profile": {
@@ -571,6 +585,44 @@ const SEARCH_ITEMS = [
       "report post",
       "abuse",
       "harassment"
+    ]
+  },
+
+{
+    title: "Become an Expert",
+    description:
+      "Apply to join UNWIND as a wellness professional",
+    path: "/dashboard/become-an-expert",
+    icon: BriefcaseBusiness,
+    keywords: [
+      "expert",
+      "become an expert",
+      "professional",
+      "therapist",
+      "psychologist",
+      "psychiatrist",
+      "counsellor",
+      "registration",
+      "apply"
+    ]
+  },
+
+  {
+    title: "Expert Application",
+    description:
+      "Manage your expert application and verification status",
+    path: "/dashboard/expert-application",
+    icon: FileCheck,
+    keywords: [
+      "expert application",
+      "application",
+      "application status",
+      "verification",
+      "qualifications",
+      "credentials",
+      "documents",
+      "corrections",
+      "approval"
     ]
   },
 
