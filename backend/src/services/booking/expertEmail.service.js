@@ -202,6 +202,37 @@ export const buildExpertAccountSetupPayload = ({
     };
 };
 
+// ============================================
+// NORMALIZE EXPERT EMAIL DELIVERY RESULT
+// ============================================
+
+const normalizeExpertEmailDelivery = (result) => {
+
+    const success =
+        result?.success === true;
+
+    return {
+
+        success,
+
+        messageId:
+            result?.messageId || null,
+
+        emailLogId:
+            result?.emailLogId || null,
+
+        deliveryStatus:
+            result?.deliveryStatus ||
+            (success ? "sent" : "unknown"),
+
+        trackingPersisted:
+            typeof result?.trackingPersisted === "boolean"
+                ? result.trackingPersisted
+                : null
+
+    };
+
+};
 
 // ============================================
 // SEND EXPERT INVITATION EMAIL
@@ -216,10 +247,7 @@ export const sendExpertInvitationEmail = async (
 
     const result = await sendEmail(payload);
 
-    return {
-        success: result.success === true,
-        messageId: result.messageId || null
-    };
+   return normalizeExpertEmailDelivery(result);
 };
 
 
@@ -236,10 +264,7 @@ export const sendExpertAccountSetupEmail = async (
 
     const result = await sendEmail(payload);
 
-    return {
-        success: result.success === true,
-        messageId: result.messageId || null
-    };
+    return normalizeExpertEmailDelivery(result);
 };
 // ============================================
 // BUILD EXPERT PASSWORD RESET URL
@@ -362,8 +387,5 @@ export const sendExpertPasswordResetEmail = async (
         ].join("\n")
     });
 
-    return {
-        success: result.success === true,
-        messageId: result.messageId || null
-    };
+ return normalizeExpertEmailDelivery(result);
 };
