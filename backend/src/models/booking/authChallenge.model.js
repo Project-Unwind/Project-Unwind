@@ -88,24 +88,41 @@ export const createAuthChallenge = async (
             "Invalid email identity version"
         );
     }
-if (
-    challengeType === "passkey_registration" ||
-    challengeType === "passkey_authentication"
-) {
+const sessionBoundChallengeTypes = [
+    "passkey_registration",
+    "expert_account_deletion"
+];
+
+const webAuthnChallengeTypes = [
+    ...sessionBoundChallengeTypes,
+    "passkey_authentication"
+];
+
+if (webAuthnChallengeTypes.includes(challengeType)) {
+
     requireTransaction(db);
 
-    if (!/^[a-f0-9]{64}$/.test(challengeHash)) {
-        throw new Error("Invalid passkey challenge hash");
+    if (
+        typeof challengeHash !== "string" ||
+        !/^[a-f0-9]{64}$/.test(challengeHash)
+    ) {
+        throw new Error(
+            "Invalid WebAuthn challenge hash"
+        );
     }
 
-    if (challengeType === "passkey_registration") {
+    if (
+        sessionBoundChallengeTypes.includes(
+            challengeType
+        )
+    ) {
         if (
             !expertId ||
             !sessionId ||
             !emailIdentityVersion
         ) {
             throw new Error(
-                "Passkey registration requires expert, session and email identity"
+                "Expert, session and email identity binding required"
             );
         }
     }
@@ -113,21 +130,33 @@ if (
     if (challengeType === "passkey_authentication") {
         if (
             sessionId !== null ||
-            Boolean(expertId) !== Boolean(emailIdentityVersion)
+            Boolean(expertId) !==
+                Boolean(emailIdentityVersion)
         ) {
             throw new Error(
                 "Invalid passkey authentication challenge binding"
             );
         }
     }
+
+    if (
+        challengeType === "expert_account_deletion" &&
+        expiryMinutes > 5
+    ) {
+        throw new Error(
+            "Deletion challenge cannot exceed five minutes"
+        );
+    }
 }
 
 if (
     sessionId !== null &&
-    challengeType !== "passkey_registration"
+    !sessionBoundChallengeTypes.includes(
+        challengeType
+    )
 ) {
     throw new Error(
-        "Session binding is restricted to passkey registration"
+        "Invalid session-bound challenge purpose"
     );
 }
    const query = `
