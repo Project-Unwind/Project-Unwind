@@ -76,17 +76,25 @@ const validateActionUrl = (value) => {
 // VALIDATE DISPLAY NAME
 // ============================================
 
-const getSafeDisplayName = (displayName) => {
-    if (
-        typeof displayName !== "string" ||
-        !displayName.trim()
-    ) {
+const getNormalizedDisplayName = (displayName) => {
+    if (typeof displayName !== "string") {
         return "Expert";
     }
 
-    return escapeHtml(displayName.trim());
+    const normalized = displayName
+        .replace(/[\u0000-\u001F\u007F-\u009F]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 150);
+
+    return normalized || "Expert";
 };
 
+const getSafeDisplayName = (displayName) => {
+    return escapeHtml(
+        getNormalizedDisplayName(displayName)
+    );
+};
 
 // ============================================
 // REUSABLE EMAIL BUTTON
@@ -451,9 +459,8 @@ const createBaseEmail = ({
     `.trim();
 };
 
-
 // ============================================
-// EMAIL 01: EXPERT INVITATION
+// EMAIL 01: APPROVED EXPERT INVITATION
 // ============================================
 
 export const createExpertInvitationEmail = ({
@@ -473,11 +480,14 @@ export const createExpertInvitationEmail = ({
     const safeName =
         getSafeDisplayName(displayName);
 
+    const plainName =
+        getNormalizedDisplayName(displayName);
+
     const expiry =
         BOOKING_OTP_CONFIG.EXPIRY_MINUTES;
 
     const subject =
-        "You're invited to join the Unwind Expert Network";
+        "Your Unwind Expert application has been approved";
 
     const content = `
         <h2 style="
@@ -486,27 +496,31 @@ export const createExpertInvitationEmail = ({
             font-size:28px;
             line-height:1.3;
         ">
-            You're invited.
+            Your application is approved.
         </h2>
 
         <p>Hi ${safeName},</p>
 
         <p>
-            You've been invited to join the
-            <strong>Unwind Expert Network</strong>,
-            a space where professionals can help make
-            emotional wellness more accessible.
+            We are pleased to inform you that your
+            application to join the
+            <strong>Unwind Expert Network</strong>
+            has been approved following our
+            professional verification and review process.
         </p>
 
-        <p>
-            Through Unwind's Book a Session platform,
-            you'll be able to manage session requests,
-            availability, bookings and earnings.
-        </p>
+        ${createHighlightCard({
+            label: "APPLICATION STATUS",
+            value: "Approved",
+            description:
+                "Your expert account access has been authorized."
+        })}
 
         <p>
-            To accept your invitation, verify your
-            identity using the one-time code below.
+            Your expert account is now ready for
+            the onboarding process. To get started,
+            verify your invitation using the
+            one-time code below.
         </p>
 
         ${createHighlightCard({
@@ -525,17 +539,75 @@ export const createExpertInvitationEmail = ({
             "Unwind will never ask you to disclose your OTP."
         )}
 
-        <p>
-            After successful verification, you'll receive
-            a separate email containing your Expert User ID
-            and a secure password setup link.
-        </p>
+        <h3 style="
+            color:${BRAND.PRIMARY};
+            font-size:18px;
+            margin:28px 0 12px;
+        ">
+            Your onboarding journey
+        </h3>
+
+        <ol style="
+            padding-left:20px;
+            line-height:1.9;
+        ">
+            <li>Verify your invitation.</li>
+            <li>Receive your Expert User ID.</li>
+            <li>Create your expert account password.</li>
+            <li>Sign in and configure your account security.</li>
+            <li>Review and complete your professional profile.</li>
+            <li>Submit your profile for publication review.</li>
+        </ol>
+
+        <table
+            role="presentation"
+            width="100%"
+            cellspacing="0"
+            cellpadding="0"
+            border="0"
+            style="margin:24px 0;"
+        >
+            <tr>
+                <td style="
+                    background-color:${BRAND.HIGHLIGHT};
+                    border:1px solid ${BRAND.BORDER};
+                    padding:18px;
+                    border-radius:10px;
+                ">
+                    <p style="
+                        margin:0 0 8px;
+                        font-weight:600;
+                        color:${BRAND.PRIMARY};
+                    ">
+                        Professional profile publication
+                    </p>
+
+                    <p style="
+                        margin:0;
+                        font-size:13px;
+                        line-height:1.7;
+                        color:${BRAND.MUTED};
+                    ">
+                        Application approval and expert account
+                        activation do not automatically publish
+                        your professional profile.
+
+                        Your profile must undergo a separate
+                        administrator approval process before
+                        becoming publicly visible on
+                        Unwind's Book a Session platform.
+                    </p>
+                </td>
+            </tr>
+        </table>
 
         ${createFallbackLink(verificationUrl)}
 
         <p>
-            If you were not expecting this invitation,
-            you can safely ignore this email.
+            If you did not apply to join the Unwind
+            Expert Network or were not expecting
+            this invitation, do not use the verification
+            code or proceed with account setup.
         </p>
 
         <p style="margin-top:28px;">
@@ -547,14 +619,19 @@ export const createExpertInvitationEmail = ({
     const htmlContent = createBaseEmail({
         title: subject,
         preheader:
-            "You've been invited to join the Unwind Expert Network.",
+            "Your application is approved. Begin your expert account setup.",
         content
     });
 
     const textContent = [
-        `Hi ${displayName || "Expert"},`,
+        `Hi ${plainName},`,
         "",
-        "You've been invited to join the Unwind Expert Network.",
+        "Your Unwind Expert application has been approved.",
+        "",
+        "Your application has successfully completed",
+        "our professional verification and review process.",
+        "",
+        "Your expert account access has been authorized.",
         "",
         `Your verification code: ${otp}`,
         `Valid for ${expiry} minutes.`,
@@ -563,10 +640,24 @@ export const createExpertInvitationEmail = ({
         "",
         "Never share your verification code with anyone.",
         "",
-        "After verification, you will receive your Expert User ID",
-        "and a secure password setup link.",
+        "Your onboarding journey:",
+        "1. Verify your invitation.",
+        "2. Receive your Expert User ID.",
+        "3. Create your expert account password.",
+        "4. Sign in and configure your account security.",
+        "5. Review and complete your professional profile.",
+        "6. Submit your profile for publication review.",
         "",
-        "If you were not expecting this invitation, ignore this email.",
+        "IMPORTANT:",
+        "Application approval and account activation",
+        "do not automatically publish your profile.",
+        "",
+        "Your professional profile requires separate",
+        "administrator approval before becoming publicly",
+        "visible on Unwind's Book a Session platform.",
+        "",
+        "If you did not apply or were not expecting",
+        "this invitation, do not proceed with account setup.",
         "",
         "Regards,",
         "The Unwind Team"
@@ -603,11 +694,14 @@ export const createExpertAccountSetupEmail = ({
     const safeName =
         getSafeDisplayName(displayName);
 
+    const plainName =
+        getNormalizedDisplayName(displayName);
+
     const expiry =
         BOOKING_OTP_CONFIG.SETUP_TOKEN_EXPIRY_MINUTES;
 
     const subject =
-        "Your Unwind Expert User ID is ready";
+        "Complete your Unwind Expert account setup";
 
     const content = `
         <h2 style="
@@ -622,21 +716,27 @@ export const createExpertAccountSetupEmail = ({
         <p>Hi ${safeName},</p>
 
         <p>
-            Your invitation has been successfully verified.
-            You're one step away from accessing your
-            Unwind expert account.
+            Your expert invitation has been
+            successfully verified.
+        </p>
+
+        <p>
+            You can now complete your account setup
+            and prepare your professional profile
+            for the Unwind Expert Network.
         </p>
 
         ${createHighlightCard({
             label: "YOUR EXPERT USER ID",
             value: expertUsername,
             description:
-                "You can change your User ID later in settings."
+                "Use this User ID to sign in to your expert account."
         })}
 
         <p>
-            Use the secure link below to create your
-            password and activate your expert account.
+            Use the secure link below to create
+            your password and activate your
+            expert account.
         </p>
 
         ${createButton(
@@ -672,16 +772,57 @@ export const createExpertAccountSetupEmail = ({
             line-height:1.9;
         ">
             <li>Create your secure password.</li>
-            <li>Sign in to your expert account.</li>
-            <li>Complete your professional profile.</li>
-            <li>Configure your session availability.</li>
+
+            <li>Sign in using your Expert User ID.</li>
+
+            <li>
+                Configure your expert account security,
+                including passkey authentication.
+            </li>
+
+            <li>
+                Review the professional information
+                from your approved application.
+            </li>
+
+            <li>
+                Complete your professional profile.
+            </li>
+
+            <li>
+                Submit your profile for administrator review.
+            </li>
+
+            <li>
+                Await profile approval before public listing.
+            </li>
         </ol>
+
+        ${createHighlightCard({
+            label: "PUBLIC PROFILE STATUS",
+            value: "Unpublished",
+            description:
+                "Separate profile approval is required before public listing."
+        })}
+
+        <p>
+            Your expert account is separate from your
+            regular Unwind account. Activating your
+            expert account does not change your regular
+            account's role or credentials.
+        </p>
+
+        <p>
+            Your professional profile will not appear
+            publicly on Book a Session until the
+            publication requirements have been satisfied.
+        </p>
 
         ${createFallbackLink(setupUrl)}
 
         <p style="margin-top:28px;">
-            We're looking forward to having you
-            as part of the Unwind Expert Network.
+            We look forward to having you as part
+            of the Unwind Expert Network.
         </p>
 
         <p>
@@ -693,18 +834,18 @@ export const createExpertAccountSetupEmail = ({
     const htmlContent = createBaseEmail({
         title: subject,
         preheader:
-            "Your Expert User ID is ready. Complete your account setup.",
+            "Your invitation is verified. Complete your expert account setup.",
         content
     });
 
     const textContent = [
-        `Hi ${displayName || "Expert"},`,
+        `Hi ${plainName},`,
         "",
         "Your Unwind expert invitation has been verified.",
         "",
         `Your Expert User ID: ${expertUsername}`,
         "",
-        "You can change your User ID later in settings.",
+        "Use this User ID to sign in to your expert account.",
         "",
         `Set your password: ${setupUrl}`,
         "",
@@ -713,11 +854,28 @@ export const createExpertAccountSetupEmail = ({
         "",
         "Never share your password or setup link.",
         "",
+        "If you did not verify this invitation,",
+        "do not use the setup link.",
+        "",
         "Next steps:",
-        "1. Create your password.",
-        "2. Sign in to your expert account.",
-        "3. Complete your professional profile.",
-        "4. Configure your session availability.",
+        "1. Create your secure password.",
+        "2. Sign in using your Expert User ID.",
+        "3. Configure account security, including passkeys.",
+        "4. Review information from your approved application.",
+        "5. Complete your professional profile.",
+        "6. Submit your profile for administrator review.",
+        "7. Await profile approval before public listing.",
+        "",
+        "PUBLIC PROFILE STATUS: Unpublished",
+        "",
+        "Separate profile approval is required",
+        "before your profile becomes publicly visible.",
+        "",
+        "Your expert account is separate from your",
+        "regular Unwind account.",
+        "",
+        "Activating your expert account does not change",
+        "your regular account's role or credentials.",
         "",
         "Regards,",
         "The Unwind Team"
