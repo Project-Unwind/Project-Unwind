@@ -180,58 +180,6 @@ export const isExpertUsernameAvailable = async (
 };
 
 
-// ============================================
-// CREATE EXPERT PROFILE
-// ============================================
-
-export const createExpert = async (
-    {
-        userId,
-        displayName,
-        bio = null,
-        specialization = null
-    },
-    db = pool
-) => {
-    const query = `
-        INSERT INTO booking_experts (
-            user_id,
-            display_name,
-            bio,
-            specialization,
-            onboarding_status,
-            is_listed
-        )
-        VALUES (
-            $1,
-            $2,
-            $3,
-            $4,
-            'invited',
-            FALSE
-        )
-        RETURNING
-            expert_id,
-            user_id,
-            expert_username,
-            onboarding_status,
-            display_name,
-            bio,
-            specialization,
-            is_listed,
-            created_at,
-            updated_at
-    `;
-
-    const { rows } = await db.query(query, [
-        userId,
-        displayName.trim(),
-        bio,
-        specialization
-    ]);
-
-    return rows[0];
-};
 
 
 // ============================================
