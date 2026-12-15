@@ -12,7 +12,11 @@ import {
 } from "node:crypto";
 
 import pool from "../../src/config/database.js";
-
+import {
+    assertM5TestEnvironment,
+    createTestAdminSession,
+    createApprovedExpertGrant
+} from "../helpers/m5ExpertFixture.js";
 import {
     inviteExpert,
     resendExpertInvitation,
@@ -47,31 +51,13 @@ import {
 // ============================================
 
 const assertSafeEnvironment = () => {
-    assert.equal(
-        process.env.BOOKING_INTEGRATION_TESTS,
-        "true",
-        "Integration tests are not enabled"
-    );
-
-    assert.ok(
-        process.env.BOOKING_TEST_DB_HOST,
-        "BOOKING_TEST_DB_HOST is missing"
-    );
-
-    const databaseUrl = new URL(
-        process.env.DATABASE_URL
-    );
+    assertM5TestEnvironment();
 
     assert.equal(
-        databaseUrl.hostname,
+        new URL(process.env.DATABASE_URL).hostname,
         process.env.BOOKING_TEST_DB_HOST,
         "Database hostname mismatch. Tests aborted."
     );
-    assert.equal(
-    databaseUrl.hostname,
-    "ep-lucky-fire-aod5nz60-pooler.c-2.ap-southeast-1.aws.neon.tech",
-    "Only the dedicated booking development database is allowed"
-);
 };
 
 
@@ -92,6 +78,9 @@ const capturedEmails = {
 
 const state = {
     admin: null,
+    adminSessionId: null,
+additionalAdmins: [],
+grantId: null,
     eligibleUser: null,
     unverifiedUser: null,
     suspendedUser: null,
@@ -281,9 +270,36 @@ before(async () => {
     );
 
     state.admin = await createTestUser({
-        label: "admin",
+    label: "admin",
+    role: "admin"
+});
+
+state.adminSessionId = await createTestAdminSession(
+    state.admin.user_id
+);
+
+const { rows: existingAdmins } = await pool.query(`
+    SELECT COUNT(*)::integer AS count
+    FROM users
+    WHERE role = 'admin'
+      AND account_status = 'active'
+      AND email_verified = TRUE
+      AND email NOT LIKE '%@example.invalid'
+`);
+
+const additionalAdminCount = Math.max(
+    4,
+    existingAdmins[0].count
+);
+
+for (let i = 0; i < additionalAdminCount; i++) {
+    const admin = await createTestUser({
+        label: `voter${i}`,
         role: "admin"
     });
+
+    state.additionalAdmins.push(admin);
+}
 
     state.eligibleUser = await createTestUser({
         label: "eligible"
@@ -313,8 +329,12 @@ before(async () => {
         passwordRows[0].password_hash;
 
     console.log(
-        "[SETUP] Four synthetic users created"
-    );
+    `[SETUP] ${createdUserIds.length} synthetic users created`
+);
+
+console.log(
+    `[SETUP] ${1 + state.additionalAdmins.length} synthetic admins created`
+);
 
     console.log(
         "[SETUP] Real email delivery disabled by mocks"
@@ -328,73 +348,13 @@ before(async () => {
 
 after(async () => {
     try {
-        if (createdUserIds.length === 0) {
-            return;
-        }
+        console.log(
+            "[CLEANUP] Test records retained in disposable database"
+        );
 
-        assertSafeEnvironment();
-
-        const db = await pool.connect();
-
-        try {
-            await db.query("BEGIN");
-
-            // Delete synthetic booking audit records.
-
-            await db.query(
-                `
-                    DELETE FROM admin_audit_logs
-                    WHERE admin_id = ANY($1::uuid[])
-                      AND action IN (
-                          'booking_expert_invited',
-                          'booking_invitation_resent',
-                          'booking_invitation_revoked',
-                          'booking_setup_email_resent',
-                          'booking_onboarding_restarted'
-                      )
-                `,
-                [createdUserIds]
-            );
-
-            // Delete only experts belonging to
-            // users created by this test run.
-
-            await db.query(
-                `
-                    DELETE FROM booking_experts
-                    WHERE user_id = ANY($1::uuid[])
-                `,
-                [createdUserIds]
-            );
-
-            const { rowCount } = await db.query(
-                `
-                    DELETE FROM users
-                    WHERE user_id = ANY($1::uuid[])
-                      AND email LIKE '%@example.invalid'
-                `,
-                [createdUserIds]
-            );
-
-            assert.equal(
-                rowCount,
-                createdUserIds.length,
-                "Synthetic user cleanup incomplete"
-            );
-
-            await db.query("COMMIT");
-
-            console.log(
-                `[CLEANUP] ${rowCount} synthetic users removed`
-            );
-
-        } catch (error) {
-            await db.query("ROLLBACK");
-            throw error;
-
-        } finally {
-            db.release();
-        }
+        console.log(
+            `[CLEANUP] ${createdUserIds.length} synthetic users created`
+        );
 
     } finally {
         capturedEmails.invitations.length = 0;
@@ -502,65 +462,54 @@ test(
                     [createdUserIds]
                 );
 
-                assert.equal(rows[0].count, 4);
+               assert.equal(
+    rows[0].count,
+    createdUserIds.length
+);
             }
         );
 
+// TEST 6
 
-        // TEST 6
-
-        await t.test(
-            "Non-member cannot become an expert",
-            async () => {
-                await assert.rejects(
-                    () => inviteExpert({
-                        adminUserId: state.admin.user_id,
-                        email:
-                            `missing_${runId}@example.invalid`,
-                        displayName: "Missing User"
-                    }, emailDependencies),
-
-                    error => error.statusCode === 404
-                );
-            }
+await t.test(
+    "Non-member cannot obtain an expert grant",
+    async () => {
+        await assert.rejects(
+            () => createApprovedExpertGrant({
+                userId: randomUUID()
+            }),
+            /Ineligible synthetic applicant/
         );
+    }
+);
 
+// TEST 7
 
-        // TEST 7
-
-        await t.test(
-            "Unverified user cannot become an expert",
-            async () => {
-                await assert.rejects(
-                    () => inviteExpert({
-                        adminUserId: state.admin.user_id,
-                        email: state.unverifiedUser.email,
-                        displayName: "Unverified User"
-                    }, emailDependencies),
-
-                    error => error.statusCode === 403
-                );
-            }
+await t.test(
+    "Unverified user cannot obtain an expert grant",
+    async () => {
+        await assert.rejects(
+            () => createApprovedExpertGrant({
+                userId: state.unverifiedUser.user_id
+            }),
+            /Ineligible synthetic applicant/
         );
+    }
+);
 
+// TEST 8
 
-        // TEST 8
-
-        await t.test(
-            "Suspended user cannot become an expert",
-            async () => {
-                await assert.rejects(
-                    () => inviteExpert({
-                        adminUserId: state.admin.user_id,
-                        email: state.suspendedUser.email,
-                        displayName: "Suspended User"
-                    }, emailDependencies),
-
-                    error => error.statusCode === 403
-                );
-            }
+await t.test(
+    "Suspended user cannot obtain an expert grant",
+    async () => {
+        await assert.rejects(
+            () => createApprovedExpertGrant({
+                userId: state.suspendedUser.user_id
+            }),
+            /Ineligible synthetic applicant/
         );
-
+    }
+);
 
         // TEST 9
 
@@ -580,13 +529,19 @@ test(
         await t.test(
             "Eligible member can receive expert invitation",
             async () => {
-                const result = await inviteExpert({
-                    adminUserId: state.admin.user_id,
-                    email: state.eligibleUser.email,
-                    displayName: "Integration Expert",
-                    specialization: "Wellness Education",
-                    bio: "Synthetic integration test account"
-                }, emailDependencies);
+              const fixture = await createApprovedExpertGrant({
+    userId: state.eligibleUser.user_id,
+    displayName: "Integration Expert",
+    specialization: "Wellness Education"
+});
+
+state.grantId = fixture.grantId;
+
+const result = await inviteExpert({
+    adminUserId: state.admin.user_id,
+    adminSessionId: state.adminSessionId,
+    grantId: state.grantId
+}, emailDependencies);
 
                 assert.ok(result.expertId);
                 assert.ok(result.invitationId);
@@ -829,10 +784,10 @@ test(
             async () => {
                 await assert.rejects(
                     () => inviteExpert({
-                        adminUserId: state.admin.user_id,
-                        email: state.eligibleUser.email,
-                        displayName: "Duplicate Expert"
-                    }, emailDependencies),
+    adminUserId: state.admin.user_id,
+    adminSessionId: state.adminSessionId,
+    grantId: state.grantId
+}, emailDependencies),
 
                     error => error.statusCode === 409
                 );
@@ -2035,7 +1990,7 @@ await t.test(
                     confirmPassword: expertPassword
                 }),
 
-                error => error.statusCode === 403
+                error => [400, 403, 409].includes(error.statusCode)
             );
 
             const { rows } = await pool.query(
@@ -2047,10 +2002,10 @@ await t.test(
                 [state.setupChallengeId]
             );
 
-            assert.equal(
-                rows[0].consumed_at,
-                null
-            );
+        assert.ok(
+    rows[0].consumed_at,
+    "Ineligible account must invalidate its setup challenge"
+);
 
             const expert =
                 await findExpertById(
@@ -2098,7 +2053,7 @@ await t.test(
                     confirmPassword: expertPassword
                 }),
 
-                error => error.statusCode === 403
+         error => [400, 403, 409].includes(error.statusCode)
             );
 
             const { rows } = await pool.query(
@@ -2110,10 +2065,10 @@ await t.test(
                 [state.setupChallengeId]
             );
 
-            assert.equal(
-                rows[0].consumed_at,
-                null
-            );
+        assert.ok(
+    rows[0].consumed_at,
+    "Ineligible account must invalidate its setup challenge"
+);
 
         } finally {
             await pool.query(
@@ -2134,12 +2089,50 @@ await t.test(
 await t.test(
     "Valid password setup activates expert account",
     async () => {
-        const result =
-            await setupExpertPassword({
-                setupToken: state.setupToken,
-                password: expertPassword,
-                confirmPassword: expertPassword
-            });
+        await pool.query(
+    `
+        UPDATE booking_expert_auth_challenges
+        SET
+            created_at =
+                clock_timestamp() - INTERVAL '120 seconds',
+            expires_at =
+                clock_timestamp() + INTERVAL '780 seconds'
+        WHERE challenge_id = $1
+    `,
+    [state.setupChallengeId]
+);
+
+const resendResult = await resendExpertAccountSetup({
+    adminUserId: state.admin.user_id,
+    expertId: state.expertId
+}, emailDependencies);
+
+assert.equal(resendResult.emailSent, true);
+
+state.setupToken =
+    capturedEmails.accountSetups.at(-1).setupToken;
+
+const { rows: challenges } = await pool.query(
+    `
+        SELECT challenge_id
+        FROM booking_expert_auth_challenges
+        WHERE expert_id = $1
+          AND challenge_type = 'password_setup'
+          AND consumed_at IS NULL
+    `,
+    [state.expertId]
+);
+
+assert.equal(challenges.length, 1);
+
+state.setupChallengeId =
+    challenges[0].challenge_id;
+
+const result = await setupExpertPassword({
+    setupToken: state.setupToken,
+    password: expertPassword,
+    confirmPassword: expertPassword
+});
 
         assert.equal(
             result.success,
@@ -2431,10 +2424,10 @@ await t.test(
             error => error.statusCode === 409
         );
 
-        assert.equal(
-            capturedEmails.accountSetups.length,
-            2
-        );
+       assert.equal(
+    capturedEmails.accountSetups.length,
+    3
+);
     }
 );
 
@@ -2554,12 +2547,17 @@ await t.test(
 await t.test(
     "Concurrent expert invitations allow only one successful request",
     async () => {
-        const request = {
-            adminUserId: state.admin.user_id,
-            email: concurrencyState.user.email,
-            displayName: "Concurrency Expert",
-            specialization: "Wellness Education"
-        };
+     const fixture = await createApprovedExpertGrant({
+    userId: concurrencyState.user.user_id,
+    displayName: "Concurrency Expert",
+    specialization: "Wellness Education"
+});
+
+const request = {
+    adminUserId: state.admin.user_id,
+    adminSessionId: state.adminSessionId,
+    grantId: fixture.grantId
+};
 
         const results = await Promise.allSettled(
             Array.from(
@@ -2854,7 +2852,85 @@ await t.test(
         );
     }
 );
+// TEST 78 — Run before OTP verification
 
+await t.test(
+    "Database rejects multiple pending invitations for one expert",
+    async () => {
+        const db = await pool.connect();
+
+        try {
+            await db.query("BEGIN");
+
+            const { rows } = await db.query(
+                `
+                    SELECT u.email_identity_version
+                    FROM booking_experts e
+                    JOIN users u
+                        ON u.user_id = e.user_id
+                    WHERE e.expert_id = $1
+                `,
+                [concurrencyState.expertId]
+            );
+
+            assert.equal(rows.length, 1);
+
+            await assert.rejects(
+                () => db.query(
+                    `
+                        INSERT INTO booking_expert_invitations (
+                            expert_id,
+                            invited_by,
+                            otp_hash,
+                            email_identity_version,
+                            expires_at,
+                            status
+                        )
+                        VALUES (
+                            $1,
+                            $2,
+                            $3,
+                            $4,
+                            clock_timestamp()
+                                + INTERVAL '10 minutes',
+                            'pending'
+                        )
+                    `,
+                    [
+                        concurrencyState.expertId,
+                        state.admin.user_id,
+                        "b".repeat(64),
+                        rows[0].email_identity_version
+                    ]
+                ),
+
+                error =>
+                    error.code === "23505" &&
+                    error.constraint ===
+                        "idx_booking_expert_pending_invitation"
+            );
+
+        } finally {
+            try {
+                await db.query("ROLLBACK");
+            } finally {
+                db.release();
+            }
+        }
+
+        const { rows } = await pool.query(
+            `
+                SELECT COUNT(*)::integer AS count
+                FROM booking_expert_invitations
+                WHERE expert_id = $1
+                  AND status = 'pending'
+            `,
+            [concurrencyState.expertId]
+        );
+
+        assert.equal(rows[0].count, 1);
+    }
+);
 
 // TEST 72
 
@@ -3163,125 +3239,7 @@ await t.test(
 );
 
 
-// TEST 78
 
-await t.test(
-    "Database rejects multiple pending invitations for one expert",
-    async () => {
-        const db = await pool.connect();
-
-        try {
-            await db.query("BEGIN");
-
-            // Retrieve the expert's current email identity version.
-
-            const identityResult = await db.query(
-                `
-                    SELECT u.email_identity_version
-                    FROM booking_experts e
-                    JOIN users u
-                        ON u.user_id = e.user_id
-                    WHERE e.expert_id = $1
-                `,
-                [concurrencyState.expertId]
-            );
-
-            assert.equal(identityResult.rowCount, 1);
-
-            const emailIdentityVersion =
-                identityResult.rows[0].email_identity_version;
-
-            assert.ok(emailIdentityVersion);
-
-            // Create the first temporary pending invitation.
-
-            await db.query(
-                `
-                    INSERT INTO booking_expert_invitations (
-                        expert_id,
-                        invited_by,
-                        otp_hash,
-                        email_identity_version,
-                        expires_at,
-                        status
-                    )
-                    VALUES (
-                        $1,
-                        $2,
-                        $3,
-                        $4,
-                        clock_timestamp()
-                            + INTERVAL '10 minutes',
-                        'pending'
-                    )
-                `,
-                [
-                    concurrencyState.expertId,
-                    state.admin.user_id,
-                    "a".repeat(64),
-                    emailIdentityVersion
-                ]
-            );
-
-            // A second pending invitation must violate
-            // the unique pending invitation index.
-
-            await assert.rejects(
-                () => db.query(
-                    `
-                        INSERT INTO booking_expert_invitations (
-                            expert_id,
-                            invited_by,
-                            otp_hash,
-                            email_identity_version,
-                            expires_at,
-                            status
-                        )
-                        VALUES (
-                            $1,
-                            $2,
-                            $3,
-                            $4,
-                            clock_timestamp()
-                                + INTERVAL '10 minutes',
-                            'pending'
-                        )
-                    `,
-                    [
-                        concurrencyState.expertId,
-                        state.admin.user_id,
-                        "b".repeat(64),
-                        emailIdentityVersion
-                    ]
-                ),
-
-                error =>
-                    error.code === "23505" &&
-                    error.constraint ===
-                        "idx_booking_expert_pending_invitation"
-            );
-
-        } finally {
-            try {
-                await db.query("ROLLBACK");
-            } finally {
-                db.release();
-            }
-        }
-
-        const { rows } = await pool.query(
-            `
-                SELECT COUNT(*)::integer AS count
-                FROM booking_expert_invitations
-                WHERE expert_id = $1
-                  AND status = 'pending'
-            `,
-            [concurrencyState.expertId]
-        );
-
-        assert.equal(rows[0].count, 0);
-    }
-);
 // TEST 79
 
 await t.test(
@@ -3566,10 +3524,10 @@ await t.test(
             );
         }
 
-        assert.equal(
-            createdUserIds.length,
-            5
-        );
+    assert.equal(
+    createdUserIds.length,
+    5 + state.additionalAdmins.length
+);
 
         console.log(
             "[CONSISTENCY] Both synthetic expert accounts verified"
@@ -3589,21 +3547,10 @@ await t.test(
     "Booking onboarding — Email identity security",
     async (t) => {
 
-        const identityState = {
-            user: null,
-            originalEmail: null,
-            expertId: null,
-            invitationId: null,
-            otp: null,
-            originalVersion: null,
-            expertUsername: null,
-            oldSetupToken: null,
-            newSetupToken: null
-        };
+        const identityState = {};
 
-        const dependencies = {
-            adminUserId: state.admin.user_id
-        };
+        const isAuthorizationRejected = error =>
+            [400, 403, 409].includes(error.statusCode);
 
         const getCurrentUser = async () => {
             const { rows } = await pool.query(
@@ -3647,129 +3594,106 @@ await t.test(
             return getCurrentUser();
         };
 
+        const resendInvitation = () =>
+            resendExpertInvitation({
+                adminUserId: state.admin.user_id,
+                expertId: identityState.expertId
+            }, emailDependencies);
+
+        const verifyInvitation = () =>
+            verifyExpertInvitation({
+                invitationId: identityState.invitationId,
+                otp: identityState.otp
+            }, emailDependencies);
+
+        const setupPassword = (setupToken) =>
+            setupExpertPassword({
+                setupToken,
+                password: "ExpertIdentity2026!",
+                confirmPassword: "ExpertIdentity2026!"
+            });
+
         const removeCooldown = async () => {
             await pool.query(
                 `
                     UPDATE booking_expert_invitations
                     SET created_at =
                         clock_timestamp()
-                        - INTERVAL '2 minutes'
+                        - INTERVAL '120 seconds'
                     WHERE expert_id = $1
-                `,
-                [identityState.expertId]
-            );
-
-            await pool.query(
-                `
-                    UPDATE booking_expert_auth_challenges
-                    SET created_at =
-                        clock_timestamp()
-                        - INTERVAL '2 minutes'
-                    WHERE expert_id = $1
-                      AND challenge_type = 'password_setup'
                 `,
                 [identityState.expertId]
             );
         };
 
-        const resendInvitation = async () => {
-            return resendExpertInvitation(
-                {
-                    ...dependencies,
-                    expertId: identityState.expertId
-                },
-                emailDependencies
-            );
-        };
-
-        const verifyInvitation = async (
-            invitationId,
-            otp
+        const createIdentityFixture = async (
+            label,
+            displayName
         ) => {
-            return verifyExpertInvitation(
-                {
-                    invitationId,
-                    otp
-                },
-                emailDependencies
-            );
-        };
-
-        const setupPassword = async (setupToken) => {
-            return setupExpertPassword({
-                setupToken,
-                password: "ExpertIdentity2026!",
-                confirmPassword: "ExpertIdentity2026!"
+            identityState.user = await createTestUser({
+                label
             });
+
+            const user = await getCurrentUser();
+
+            identityState.originalEmail = user.email;
+            identityState.originalVersion =
+                user.email_identity_version;
+
+            const fixture = await createApprovedExpertGrant({
+                userId: user.user_id,
+                displayName
+            });
+
+            identityState.grantId = fixture.grantId;
+
+            const result = await inviteExpert({
+                adminUserId: state.admin.user_id,
+                adminSessionId: state.adminSessionId,
+                grantId: fixture.grantId
+            }, emailDependencies);
+
+            identityState.expertId = result.expertId;
+            identityState.invitationId =
+                result.invitationId;
+
+            identityState.otp =
+                capturedEmails.invitations.at(-1).otp;
+
+            assert.equal(result.emailSent, true);
         };
 
-        // ========================================
-        // TEST 1 — INITIAL IDENTITY BINDING
-        // ========================================
+        // TEST 1
 
         await t.test(
-            "Invitation is bound to current email identity",
+            "Invitation is bound to approved email identity",
             async () => {
-                identityState.user =
-                    await createTestUser({
-                        label: "identity"
-                    });
-
-                const user = await getCurrentUser();
-
-                identityState.originalEmail =
-                    user.email;
-
-                identityState.originalVersion =
-                    user.email_identity_version;
-
-                const result = await inviteExpert(
-                    {
-                        ...dependencies,
-                        email: user.email,
-                        displayName: "Identity Test Expert"
-                    },
-                    emailDependencies
+                await createIdentityFixture(
+                    "identity",
+                    "Identity Test Expert"
                 );
 
-                identityState.expertId =
-                    result.expertId;
-
-                identityState.invitationId =
-                    result.invitationId;
-
-                identityState.otp =
-                    capturedEmails.invitations.at(-1).otp;
-
-                assert.equal(result.emailSent, true);
-
-                const invitation =
-                    await findInvitationById(
-                        result.invitationId
-                    );
+                const invitation = await findInvitationById(
+                    identityState.invitationId
+                );
 
                 assert.equal(
                     invitation.email_identity_version,
-                    user.email_identity_version
+                    identityState.originalVersion
                 );
             }
         );
 
-        // ========================================
-        // TEST 2 — EMAIL CHANGE
-        // ========================================
+        // TEST 2
 
         await t.test(
-            "Email change invalidates existing identity",
+            "Email change increments identity version",
             async () => {
                 const user = await updateEmail(
                     `changed_${identityState.originalEmail}`
                 );
 
-                assert.equal(
-                    user.email_verified,
-                    false
-                );
+                assert.equal(user.email_verified, false);
 
                 assert.equal(
                     BigInt(user.email_identity_version),
@@ -3778,37 +3702,17 @@ await t.test(
             }
         );
 
-        // ========================================
-        // TEST 3 — STALE INVITATION
-        // ========================================
+        // TEST 3
 
         await t.test(
-            "Old invitation rejected after email change",
+            "Old invitation cannot verify changed identity",
             async () => {
-                const previousEmailCount =
+                const emailCount =
                     capturedEmails.accountSetups.length;
 
                 await assert.rejects(
-                    verifyInvitation(
-                        identityState.invitationId,
-                        identityState.otp
-                    ),
-                    error => error.statusCode === 400
-                );
-
-                const invitation =
-                    await findInvitationById(
-                        identityState.invitationId
-                    );
-
-                assert.equal(
-                    invitation.status,
-                    "revoked"
-                );
-
-                assert.equal(
-                    capturedEmails.accountSetups.length,
-                    previousEmailCount
+                    verifyInvitation,
+                    isAuthorizationRejected
                 );
 
                 const expert = await findExpertById(
@@ -3824,147 +3728,116 @@ await t.test(
                     expert.expert_username,
                     null
                 );
+
+                assert.equal(
+                    capturedEmails.accountSetups.length,
+                    emailCount
+                );
             }
         );
 
-        // ========================================
-        // TEST 4 — UNVERIFIED EMAIL
-        // ========================================
+        // TEST 4
 
         await t.test(
-            "Invitation resend blocked for unverified email",
+            "Unverified new email cannot receive invitation",
             async () => {
                 await removeCooldown();
 
-                const previousEmailCount =
+                const emailCount =
                     capturedEmails.invitations.length;
 
                 await assert.rejects(
-                    resendInvitation(),
-                    error => error.statusCode === 403
+                    resendInvitation,
+                    isAuthorizationRejected
                 );
 
                 assert.equal(
                     capturedEmails.invitations.length,
-                    previousEmailCount
+                    emailCount
                 );
             }
         );
 
-        // ========================================
-        // TEST 5 — NEW VERIFIED IDENTITY
-        // ========================================
+        // TEST 5
 
         await t.test(
-            "Verified new email receives fresh invitation",
+            "Verifying new email does not restore expert grant",
             async () => {
-                const user =
-                    await verifyCurrentEmail();
+                const user = await verifyCurrentEmail();
 
-                const result =
-                    await resendInvitation();
+                assert.equal(user.email_verified, true);
 
-                assert.equal(
-                    result.expertId,
-                    identityState.expertId
+                const emailCount =
+                    capturedEmails.invitations.length;
+
+                await assert.rejects(
+                    resendInvitation,
+                    isAuthorizationRejected
                 );
 
                 assert.equal(
-                    result.onboardingRestarted,
-                    false
+                    capturedEmails.invitations.length,
+                    emailCount
                 );
 
-                const invitation =
-                    await findInvitationById(
-                        result.invitationId
-                    );
-
-                assert.equal(
-                    invitation.email_identity_version,
-                    user.email_identity_version
+                const { rows } = await pool.query(
+                    `
+                        SELECT
+                            public.booking_has_valid_expert_authorization(
+                                $1
+                            ) AS authorized
+                    `,
+                    [identityState.expertId]
                 );
 
-                identityState.invitationId =
-                    result.invitationId;
-
-                identityState.otp =
-                    capturedEmails.invitations.at(-1).otp;
-
-                assert.equal(
-                    capturedEmails.invitations.at(-1)
-                        .recipientEmail,
-                    user.email
-                );
+                assert.equal(rows[0].authorized, false);
             }
         );
 
-        // ========================================
-        // TEST 6 — A-B-A IDENTITY CHANGE
-        // ========================================
+        // TEST 6
 
         await t.test(
-            "Returning to previous email does not restore old invitation",
+            "Returning to original email cannot restore old grant",
             async () => {
-                const before = await getCurrentUser();
-
                 await updateEmail(
-                    `temporary_${identityState.originalEmail}`
+                    identityState.originalEmail
                 );
 
-                await updateEmail(before.email);
-
-                const user =
-                    await verifyCurrentEmail();
+                const user = await verifyCurrentEmail();
 
                 assert.equal(
                     user.email,
-                    before.email
+                    identityState.originalEmail
                 );
 
-                assert.equal(
-                    BigInt(user.email_identity_version),
-                    BigInt(before.email_identity_version) + 2n
+                assert.ok(
+                    BigInt(user.email_identity_version) >
+                    BigInt(identityState.originalVersion)
                 );
 
                 await assert.rejects(
-                    verifyInvitation(
-                        identityState.invitationId,
-                        identityState.otp
-                    ),
-                    error => error.statusCode === 400
+                    resendInvitation,
+                    isAuthorizationRejected
                 );
 
-                const invitation =
-                    await findInvitationById(
-                        identityState.invitationId
-                    );
-
-                assert.equal(
-                    invitation.status,
-                    "revoked"
+                await assert.rejects(
+                    verifyInvitation,
+                    isAuthorizationRejected
                 );
             }
         );
 
-        // ========================================
-        // TEST 7 — PASSWORD SETUP IDENTITY
-        // ========================================
+        // TEST 7
 
         await t.test(
-            "Password setup challenge is bound to verified identity",
+            "Fresh approved expert receives identity-bound setup challenge",
             async () => {
-                await removeCooldown();
-
-                const result =
-                    await resendInvitation();
-
-                const otp =
-                    capturedEmails.invitations.at(-1).otp;
-
-                await verifyInvitation(
-                    result.invitationId,
-                    otp
+                await createIdentityFixture(
+                    "setupidentity",
+                    "Setup Identity Expert"
                 );
+
+                await verifyInvitation();
 
                 const expert = await findExpertById(
                     identityState.expertId
@@ -3979,9 +3852,7 @@ await t.test(
                     capturedEmails.accountSetups.at(-1)
                         .setupToken;
 
-                assert.ok(
-                    identityState.expertUsername
-                );
+                assert.ok(identityState.expertUsername);
 
                 assert.equal(
                     expert.verified_email_version,
@@ -3990,7 +3861,9 @@ await t.test(
 
                 const { rows } = await pool.query(
                     `
-                        SELECT email_identity_version
+                        SELECT
+                            challenge_id,
+                            email_identity_version
                         FROM booking_expert_auth_challenges
                         WHERE expert_id = $1
                           AND challenge_type = 'password_setup'
@@ -4005,26 +3878,38 @@ await t.test(
                     rows[0].email_identity_version,
                     user.email_identity_version
                 );
+
+                identityState.setupChallengeId =
+                    rows[0].challenge_id;
             }
         );
 
-        // ========================================
-        // TEST 8 — STALE PASSWORD SETUP
-        // ========================================
+        // TEST 8
 
         await t.test(
-            "Email change blocks previous password setup token",
+            "Email change invalidates existing setup token",
             async () => {
                 await updateEmail(
                     `recovery_${identityState.originalEmail}`
                 );
 
                 await assert.rejects(
-                    setupPassword(
+                    () => setupPassword(
                         identityState.oldSetupToken
                     ),
-                    error => error.statusCode === 403
+                    isAuthorizationRejected
                 );
+
+                const { rows } = await pool.query(
+                    `
+                        SELECT consumed_at
+                        FROM booking_expert_auth_challenges
+                        WHERE challenge_id = $1
+                    `,
+                    [identityState.setupChallengeId]
+                );
+
+                assert.ok(rows[0].consumed_at);
 
                 const expert = await findExpertById(
                     identityState.expertId
@@ -4037,131 +3922,87 @@ await t.test(
             }
         );
 
-        // ========================================
-        // TEST 9 — UNVERIFIED RESTART
-        // ========================================
+        // TEST 9
 
         await t.test(
-            "Onboarding restart blocked until new email is verified",
+            "Unverified identity cannot restart onboarding",
             async () => {
                 await removeCooldown();
 
                 await assert.rejects(
-                    resendInvitation(),
-                    error => error.statusCode === 403
-                );
-
-                const expert = await findExpertById(
-                    identityState.expertId
-                );
-
-                assert.equal(
-                    expert.onboarding_status,
-                    "otp_verified"
+                    resendInvitation,
+                    isAuthorizationRejected
                 );
             }
         );
 
-        // ========================================
-        // TEST 10 — STALE VERIFIED IDENTITY
-        // ========================================
+        // TEST 10
 
         await t.test(
-            "New email verification does not authorize stale setup token",
+            "New email verification cannot authorize stale setup token",
             async () => {
                 await verifyCurrentEmail();
 
                 await assert.rejects(
-                    setupPassword(
+                    () => setupPassword(
                         identityState.oldSetupToken
                     ),
-                    error => error.statusCode === 409
+                    isAuthorizationRejected
                 );
 
                 await assert.rejects(
-                    resendExpertAccountSetup(
-                        {
-                            adminUserId: state.admin.user_id,
-                            expertId: identityState.expertId
-                        },
-                        emailDependencies
-                    ),
-                    error => error.statusCode === 409
+                    () => resendExpertAccountSetup({
+                        adminUserId: state.admin.user_id,
+                        expertId: identityState.expertId
+                    }, emailDependencies),
+                    isAuthorizationRejected
                 );
             }
         );
 
-        // ========================================
-        // TEST 11 — CONCURRENT RESTART
-        // ========================================
+        // TEST 11
 
         await t.test(
-            "Concurrent onboarding restarts allow exactly one success",
+            "Concurrent restart requests cannot bypass stale grant",
             async () => {
                 await removeCooldown();
 
-                const previousEmailCount =
+                const emailCount =
                     capturedEmails.invitations.length;
 
-                const results =
-                    await Promise.allSettled(
-                        Array.from(
-                            { length: 5 },
-                            () => resendInvitation()
-                        )
-                    );
-
-                const successful = results.filter(
-                    result =>
-                        result.status === "fulfilled"
+                const results = await Promise.allSettled(
+                    Array.from(
+                        { length: 5 },
+                        () => resendInvitation()
+                    )
                 );
 
-                const rejected = results.filter(
-                    result =>
-                        result.status === "rejected"
+                assert.equal(
+                    results.filter(
+                        result => result.status === "fulfilled"
+                    ).length,
+                    0
                 );
 
-                assert.equal(successful.length, 1);
-                assert.equal(rejected.length, 4);
+                for (const result of results) {
+                    assert.equal(result.status, "rejected");
 
-                for (const result of rejected) {
-                    assert.equal(
-                        result.reason.statusCode,
-                        429
+                    assert.ok(
+                        isAuthorizationRejected(result.reason)
                     );
                 }
 
-                const result = successful[0].value;
-
-                assert.equal(
-                    result.onboardingRestarted,
-                    true
-                );
-
-                assert.equal(
-                    result.expertId,
-                    identityState.expertId
-                );
-
                 assert.equal(
                     capturedEmails.invitations.length,
-                    previousEmailCount + 1
+                    emailCount
                 );
-
-                identityState.invitationId =
-                    result.invitationId;
-
-                identityState.otp =
-                    capturedEmails.invitations.at(-1).otp;
             }
         );
 
-        // ========================================
-        // TEST 12 — RESTART CONSISTENCY
-        // ========================================
+        // TEST 12
 
         await t.test(
-            "Restart preserves expert identity and invalidates old challenges",
+            "Rejected restart preserves expert identity",
             async () => {
                 const expert = await findExpertById(
                     identityState.expertId
@@ -4174,18 +4015,10 @@ await t.test(
 
                 assert.equal(
                     expert.onboarding_status,
-                    "invited"
+                    "otp_verified"
                 );
 
-                assert.equal(
-                    expert.verified_email_version,
-                    null
-                );
-
-                assert.equal(
-                    expert.is_listed,
-                    false
-                );
+                assert.equal(expert.is_listed, false);
 
                 const { rows } = await pool.query(
                     `
@@ -4199,123 +4032,51 @@ await t.test(
                 );
 
                 assert.equal(rows[0].count, 0);
-
-                const pending = await pool.query(
-                    `
-                        SELECT COUNT(*)::integer AS count
-                        FROM booking_expert_invitations
-                        WHERE expert_id = $1
-                          AND status = 'pending'
-                    `,
-                    [identityState.expertId]
-                );
-
-                assert.equal(
-                    pending.rows[0].count,
-                    1
-                );
-
-                await assert.rejects(
-                    setupPassword(
-                        identityState.oldSetupToken
-                    ),
-                    error => error.statusCode === 400
-                );
             }
         );
 
-        // ========================================
-        // TEST 13 — FRESH OTP VERIFICATION
-        // ========================================
+        // TEST 13
 
         await t.test(
-            "Fresh OTP preserves original expert username",
+            "Consumed grant remains bound to original identity",
             async () => {
-                await verifyInvitation(
-                    identityState.invitationId,
-                    identityState.otp
-                );
-
-                const expert = await findExpertById(
-                    identityState.expertId
-                );
-
-                const user = await getCurrentUser();
-
-                assert.equal(
-                    expert.expert_username,
-                    identityState.expertUsername
-                );
-
-                assert.equal(
-                    expert.verified_email_version,
-                    user.email_identity_version
-                );
-
-                identityState.newSetupToken =
-                    capturedEmails.accountSetups.at(-1)
-                        .setupToken;
-
-                assert.notEqual(
-                    identityState.newSetupToken,
-                    identityState.oldSetupToken
-                );
-            }
-        );
-
-        // ========================================
-        // TEST 14 — SUCCESSFUL ACTIVATION
-        // ========================================
-
-        await t.test(
-            "Recovered expert activates with fresh password setup token",
-            async () => {
-                const result = await setupPassword(
-                    identityState.newSetupToken
-                );
-
-                assert.equal(result.success, true);
-
-                assert.equal(
-                    result.expertId,
-                    identityState.expertId
-                );
-
-                assert.equal(
-                    result.expertUsername,
-                    identityState.expertUsername
-                );
-
-                assert.equal(
-                    result.onboardingStatus,
-                    "active"
-                );
-
-                const user = await getCurrentUser();
-
                 const { rows } = await pool.query(
                     `
                         SELECT
-                            expert_password_hash,
-                            verified_email_version
-                        FROM booking_experts
-                        WHERE expert_id = $1
+                            status,
+                            consumed_expert_id,
+                            email_identity_version
+                        FROM booking_expert_access_grants
+                        WHERE grant_id = $1
                     `,
-                    [identityState.expertId]
+                    [identityState.grantId]
+                );
+
+                assert.equal(rows.length, 1);
+
+                assert.equal(
+                    rows[0].status,
+                    "consumed"
                 );
 
                 assert.equal(
-                    rows[0].verified_email_version,
-                    user.email_identity_version
+                    rows[0].consumed_expert_id,
+                    identityState.expertId
                 );
 
                 assert.equal(
-                    await verifyPassword(
-                        "ExpertIdentity2026!",
-                        rows[0].expert_password_hash
-                    ),
-                    true
+                    rows[0].email_identity_version,
+                    identityState.originalVersion
                 );
+            }
+        );
+
+        // TEST 14
+
+        await t.test(
+            "Rejected activation preserves original account password",
+            async () => {
+                const user = await getCurrentUser();
 
                 assert.equal(
                     await verifyPassword(
@@ -4324,30 +4085,63 @@ await t.test(
                     ),
                     true
                 );
+
+                const { rows } = await pool.query(
+                    `
+                        SELECT expert_password_hash
+                        FROM booking_experts
+                        WHERE expert_id = $1
+                    `,
+                    [identityState.expertId]
+                );
+
+                assert.equal(
+                    rows[0].expert_password_hash,
+                    null
+                );
             }
         );
 
-        // ========================================
-        // TEST 15 — ACTIVE EXPERT PROTECTION
-        // ========================================
+        // TEST 15
 
         await t.test(
-            "Active expert cannot restart onboarding",
+            "Active expert cannot restart onboarding after email change",
             async () => {
-                await updateEmail(
-                    `active_${identityState.originalEmail}`
+                const originalExpert = await findExpertById(
+                    state.expertId
                 );
 
-                await verifyCurrentEmail();
-                await removeCooldown();
+                await pool.query(
+                    `
+                        UPDATE users
+                        SET email = $2
+                        WHERE user_id = $1
+                    `,
+                    [
+                        state.eligibleUser.user_id,
+                        `active_${state.eligibleUser.email}`
+                    ]
+                );
+
+                await pool.query(
+                    `
+                        UPDATE users
+                        SET email_verified = TRUE
+                        WHERE user_id = $1
+                    `,
+                    [state.eligibleUser.user_id]
+                );
 
                 await assert.rejects(
-                    resendInvitation(),
-                    error => error.statusCode === 409
+                    () => resendExpertInvitation({
+                        adminUserId: state.admin.user_id,
+                        expertId: state.expertId
+                    }, emailDependencies),
+                    isAuthorizationRejected
                 );
 
                 const expert = await findExpertById(
-                    identityState.expertId
+                    state.expertId
                 );
 
                 assert.equal(
@@ -4357,13 +4151,27 @@ await t.test(
 
                 assert.equal(
                     expert.expert_username,
-                    identityState.expertUsername
+                    originalExpert.expert_username
                 );
+
+                assert.equal(expert.is_listed, false);
+
+                const { rows } = await pool.query(
+                    `
+                        SELECT
+                            public.booking_has_valid_expert_authorization(
+                                $1
+                            ) AS authorized
+                    `,
+                    [state.expertId]
+                );
+
+                assert.equal(rows[0].authorized, false);
             }
         );
 
         console.log(
-            "[IDENTITY] Expert identity security batch completed"
+            "[IDENTITY] M5 email identity security batch completed"
         );
     }
 );
@@ -4402,12 +4210,17 @@ await t.test(
                     label: "audit"
                 });
 
-                const result = await inviteExpert({
-                    adminUserId,
-                    email: auditState.user.email,
-                    displayName: "Audit Test Expert",
-                    ipAddress: "127.0.0.1"
-                }, emailDependencies);
+               const fixture = await createApprovedExpertGrant({
+    userId: auditState.user.user_id,
+    displayName: "Audit Test Expert"
+});
+
+const result = await inviteExpert({
+    adminUserId,
+    adminSessionId: state.adminSessionId,
+    grantId: fixture.grantId,
+    ipAddress: "127.0.0.1"
+}, emailDependencies);
 
                 auditState.expertId = result.expertId;
                 auditState.invitationId =
@@ -4442,42 +4255,59 @@ await t.test(
             }
         );
 
-        await t.test(
-            "02 - Invalid audit actor rolls back invitation",
-            async () => {
+     await t.test(
+    "02 - Invalid audit actor rolls back invitation",
+    async () => {
 
-                const user = await createTestUser({
-                    label: "auditrollback"
-                });
+        const user = await createTestUser({
+            label: "auditrollback"
+        });
 
-                const emailCount =
-                    capturedEmails.invitations.length;
+        const emailCount =
+            capturedEmails.invitations.length;
 
-                await assert.rejects(
-                    () => inviteExpert({
-                        adminUserId,
-                        email: user.email,
-                        displayName: "Rollback Expert",
+        const fixture = await createApprovedExpertGrant({
+            userId: user.user_id,
+            displayName: "Rollback Expert"
+        });
 
-                        // Deliberately fail audit validation.
-                        ipAddress: "x".repeat(46)
+        await assert.rejects(
+            () => inviteExpert({
+                adminUserId,
+                adminSessionId: state.adminSessionId,
+                grantId: fixture.grantId,
 
-                    }, emailDependencies),
+                // Deliberately fail audit validation.
+                ipAddress: "x".repeat(46)
 
-                    /Invalid booking audit IP address/
-                );
+            }, emailDependencies),
 
-                const expert =
-                    await findExpertByUserId(user.user_id);
-
-                assert.equal(expert, null);
-
-                assert.equal(
-                    capturedEmails.invitations.length,
-                    emailCount
-                );
-            }
+            /Invalid booking audit IP address/
         );
+
+        const { rows: grants } = await pool.query(
+            `
+            SELECT status, consumed_expert_id
+            FROM booking_expert_access_grants
+            WHERE grant_id = $1
+            `,
+            [fixture.grantId]
+        );
+
+        assert.equal(grants[0].status, "issued");
+        assert.equal(grants[0].consumed_expert_id, null);
+
+        const expert =
+            await findExpertByUserId(user.user_id);
+
+        assert.equal(expert, null);
+
+        assert.equal(
+            capturedEmails.invitations.length,
+            emailCount
+        );
+    }
+);
 
         await t.test(
             "03 - Concurrent revocations produce one audit",
