@@ -122,12 +122,25 @@ import adminMonitoringRoutes
   // =====================================================
 // Booking and Expert Onboarding Routes
 // =====================================================
-
+import expertApplicationRoutes
+    from "./routes/booking/expertApplication.routes.js";
 import expertInvitationRoutes
   from "./routes/booking/expertInvitation.routes.js";
-
+import adminExpertApplicationRoutes
+    from "./routes/booking/adminExpertApplication.routes.js";
 import expertOnboardingRoutes
   from "./routes/booking/expertOnboarding.routes.js";
+  import expertProfileRoutes
+    from "./routes/booking/expertProfile.routes.js";
+
+import adminExpertProfileRoutes
+    from "./routes/booking/adminExpertProfile.routes.js";
+
+import publicExpertProfileRoutes
+    from "./routes/booking/publicExpertProfile.routes.js";
+
+import expertDeletionRoutes
+    from "./routes/booking/expertDeletion.routes.js";
 // =====================================================
 // Monitoring Middleware
 // =====================================================
@@ -682,38 +695,113 @@ app.use(
 );
 
 
-/*
-|--------------------------------------------------------------------------
-| Booking — Admin Expert Management
-|--------------------------------------------------------------------------
-*/
+// =====================================================
+// Booking — Admin Expert Management
+// =====================================================
 
 app.use(
-  "/api/admin/booking",
-  ...monitoredRouter(
+    "/api/admin/booking/expert-applications",
+    ...monitoredRouter(
+        "/api/admin/booking/expert-applications",
+        adminExpertApplicationRoutes
+    )
+);
+
+app.use(
+    "/api/admin/booking/expert-profiles",
+    ...monitoredRouter(
+        "/api/admin/booking/expert-profiles",
+        adminExpertProfileRoutes
+    )
+);
+
+app.use(
     "/api/admin/booking",
-    expertInvitationRoutes
-  )
+    ...monitoredRouter(
+        "/api/admin/booking",
+        expertInvitationRoutes
+    )
 );
 
 
-/*
-|--------------------------------------------------------------------------
-| Booking — Public Expert Onboarding
-|--------------------------------------------------------------------------
-*/
+// =====================================================
+// Booking — Expert Applications
+// =====================================================
 
 app.use(
-  "/api/booking/expert",
-  ...monitoredRouter(
-    "/api/booking/expert",
-    expertOnboardingRoutes
-  )
+    "/api/booking/expert/applications",
+    ...monitoredRouter(
+        "/api/booking/expert/applications",
+        expertApplicationRoutes
+    )
 );
+
+
+// =====================================================
+// Booking — Expert Professional Profiles
+// =====================================================
+
+app.use(
+    "/api/booking/expert/profile",
+    ...monitoredRouter(
+        "/api/booking/expert/profile",
+        expertProfileRoutes
+    )
+);
+
+
+// =====================================================
+// Booking — Expert Authentication
+// =====================================================
 
 app.use(
     "/api/booking/expert/auth",
-    expertAuthRoutes
+    ...monitoredRouter(
+        "/api/booking/expert/auth",
+        expertAuthRoutes
+    )
+);
+
+
+// =====================================================
+// Booking — Independent Expert Account Deletion
+// Enable after M5.K security integration and testing.
+// =====================================================
+
+/*
+app.use(
+    "/api/booking/expert/deletion",
+    ...monitoredRouter(
+        "/api/booking/expert/deletion",
+        expertDeletionRoutes
+    )
+);
+*/
+
+
+// =====================================================
+// Booking — Public Expert Discovery
+// =====================================================
+
+app.use(
+    "/api/booking/public/experts",
+    ...monitoredRouter(
+        "/api/booking/public/experts",
+        publicExpertProfileRoutes
+    )
+);
+
+
+// =====================================================
+// Booking — Expert Onboarding
+// =====================================================
+
+app.use(
+    "/api/booking/expert",
+    ...monitoredRouter(
+        "/api/booking/expert",
+        expertOnboardingRoutes
+    )
 );
 /*
 |--------------------------------------------------------------------------
