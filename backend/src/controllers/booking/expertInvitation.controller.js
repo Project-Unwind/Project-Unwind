@@ -35,52 +35,98 @@ const getAdminUserId = (req) => {
 // INVITE NEW EXPERT
 // ============================================
 
+// ============================================
+// PROVISION AND INVITE AUTHORIZED EXPERT
+// ============================================
+
 export async function createExpertInvitation(
     req,
     res,
     next
 ) {
+
     try {
-        const adminUserId = getAdminUserId(req);
+
+        const adminUserId =
+            getAdminUserId(req);
+
+
+        const adminSessionId =
+            req.adminAccess?.session_id;
+
+
+        if (
+            !adminSessionId ||
+            req.adminAccess?.admin_id !== adminUserId
+        ) {
+
+            throw new AppError(
+                "A valid administrator session is required",
+                403
+            );
+
+        }
+
 
         const {
-            email,
-            displayName,
-            specialization = null,
-            bio = null
+            grantId
         } = req.body;
 
-      const result = await inviteExpert({
-    adminUserId,
-    email,
-    displayName,
-    specialization,
-    bio,
 
-    ipAddress: req.ip || null
-});
+        const result = await inviteExpert({
+
+            adminUserId,
+
+            adminSessionId,
+
+            grantId,
+
+            ipAddress:
+                req.ip || null
+
+        });
+
 
         return res.status(201).json({
+
             success: true,
 
             message: result.emailSent
-                ? "Expert invitation sent successfully"
-                : "Expert invitation created, but email delivery failed. Please resend the invitation.",
+
+                ? "Expert provisioned and invitation sent successfully"
+
+                : "Expert provisioned successfully, but email delivery failed. Please resend the invitation.",
 
             data: {
-                expertId: result.expertId,
-                invitationId: result.invitationId,
-                displayName: result.displayName,
+
+                expertId:
+                    result.expertId,
+
+                invitationId:
+                    result.invitationId,
+
+                displayName:
+                    result.displayName,
+
                 onboardingStatus:
                     result.onboardingStatus,
-                expiresAt: result.expiresAt,
-                emailSent: result.emailSent
+
+                expiresAt:
+                    result.expiresAt,
+
+                emailSent:
+                    result.emailSent
+
             }
+
         });
 
     } catch (error) {
+
         next(error);
+
     }
+
 }
 
 
