@@ -9,18 +9,7 @@ const uuidSchema = z
     .string()
     .uuid("Invalid ID format");
 
-const emailSchema = z
-    .string()
-    .trim()
-    .max(254, "Email address is too long")
-    .email("Invalid email address")
-    .transform((email) => email.toLowerCase());
 
-const displayNameSchema = z
-    .string()
-    .trim()
-    .min(2, "Display name must contain at least 2 characters")
-    .max(100, "Display name cannot exceed 100 characters");
 
 const expertUsernameSchema = z
     .string()
@@ -72,30 +61,7 @@ const setupTokenSchema = z
     );
 
 
-// ============================================
-// 1. ADMIN EXPERT INVITATION
-// ============================================
 
-export const inviteExpertSchema = z
-    .object({
-        email: emailSchema,
-
-        displayName: displayNameSchema.optional(),
-
-        specialization: z
-            .string()
-            .trim()
-            .min(2)
-            .max(200)
-            .optional(),
-
-        bio: z
-            .string()
-            .trim()
-            .max(2000)
-            .optional()
-    })
-    .strict();
 
 
 // ============================================
