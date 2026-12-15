@@ -259,7 +259,61 @@ passkey_id
     return rows[0] || null;
 };
 
+// ============================================
+// VALIDATE LOCKED EXPERT SESSION
+// ============================================
 
+export const lockValidExpertSession = async (
+    {
+        expertId,
+        sessionId,
+        emailIdentityVersion
+    },
+    db
+) => {
+    if (!db || db === pool) {
+        throw new Error(
+            "Session validation requires a transaction client"
+        );
+    }
+
+    if (
+        !expertId ||
+        !sessionId ||
+        !emailIdentityVersion
+    ) {
+        return null;
+    }
+
+    const { rows } = await db.query(
+        `
+        SELECT
+            s.session_id,
+            s.expert_id,
+            s.email_identity_version,
+            s.authentication_method,
+            s.passkey_id,
+            s.expires_at
+
+        FROM public.booking_expert_auth_sessions s
+
+        WHERE s.session_id = $1
+          AND s.expert_id = $2
+          AND s.email_identity_version = $3
+          AND s.revoked_at IS NULL
+          AND s.expires_at > clock_timestamp()
+
+        FOR UPDATE OF s
+        `,
+        [
+            sessionId,
+            expertId,
+            emailIdentityVersion
+        ]
+    );
+
+    return rows[0] ?? null;
+};
 // ============================================
 // LOCK REFRESH TOKEN RECORD
 // ============================================
@@ -461,7 +515,8 @@ export const findAuthenticatedExpertSession = async (
           AND e.expert_username IS NOT NULL
 
           AND u.account_status = 'active'
-          AND u.email_verified = TRUE
+AND u.email_verified = TRUE
+AND u.role = 'user'
 
           AND e.verified_email_version =
               u.email_identity_version
@@ -513,8 +568,9 @@ export const findActiveExpertSessions = async (
         WHERE s.expert_id = $1
 
           AND e.onboarding_status = 'active'
-          AND u.account_status = 'active'
-          AND u.email_verified = TRUE
+        AND u.account_status = 'active'
+AND u.email_verified = TRUE
+AND u.role = 'user'
 
           AND e.verified_email_version =
               u.email_identity_version
