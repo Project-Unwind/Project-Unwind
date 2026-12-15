@@ -78,7 +78,84 @@ export async function markEmailFailed(
     }
   );
 }
+// ============================================
+// TRANSACTIONAL EMAIL SECURITY
+// ============================================
 
+const SENSITIVE_EMAIL_TYPES = new Set([
+  "email_verification",
+  "password_reset",
+  "two_factor_otp",
+  "email_change",
+  "security_alert",
+  "journal_pin_reset",
+  "account_deletion",
+  "booking_expert_invitation",
+  "booking_expert_account_setup",
+  "booking_expert_password_reset"
+]);
+
+
+// ============================================
+// SAFE EMAIL DELIVERY ERROR
+// ============================================
+
+function createEmailDeliveryError(
+  message,
+  code,
+  emailLogId = null
+) {
+  const error = new Error(message);
+
+  error.name = "EmailDeliveryError";
+  error.code = code;
+  error.emailLogId = emailLogId;
+
+  return error;
+}
+
+
+// ============================================
+// CLASSIFY PROVIDER FAILURE
+// ============================================
+
+function classifyEmailProviderFailure(error) {
+  const statusCode = Number(
+    error?.statusCode ??
+    error?.response?.statusCode ??
+    error?.response?.status ??
+    error?.status
+  );
+
+  const confirmedRejection =
+    [400, 401, 403, 404, 413, 415, 422, 429]
+      .includes(statusCode);
+
+  return {
+    confirmedRejection,
+
+    code: confirmedRejection
+      ? "EMAIL_PROVIDER_REJECTED"
+      : "EMAIL_DELIVERY_UNCERTAIN"
+  };
+}
+
+
+// ============================================
+// SAFE DELIVERY LOGGING
+// ============================================
+
+function reportEmailTrackingIssue(
+  code,
+  emailLogId,
+  emailType
+) {
+  console.error("[EMAIL_TRACKING]", {
+    code,
+    emailLogId,
+    emailType
+  });
+}
 /**
  * Send any transactional email through Brevo.
  */
@@ -91,90 +168,228 @@ export async function sendTransactionalEmail({
   htmlContent,
   textContent = null
 }) {
-  const emailLog = await createEmailLog({
-    userId,
-    recipientEmail,
-    emailType,
-    deliveryStatus: "pending"
-  });
+
+  const isSensitive =
+    SENSITIVE_EMAIL_TYPES.has(emailType);
+
+  let emailLog;
+
+
+  // ==========================================
+  // PHASE 1: RECORD EMAIL ATTEMPT
+  // ==========================================
 
   try {
-    const result =
-      await brevoClient.transactionalEmails.sendTransacEmail({
-        sender: {
-          name: process.env.BREVO_SENDER_NAME || "UNWIND",
-          email: process.env.BREVO_SENDER_EMAIL
-        },
 
-        to: [
-          {
-            email: recipientEmail,
-            ...(recipientName
-              ? { name: recipientName }
-              : {})
-          }
-        ],
+    emailLog = await createEmailLog({
+      userId,
+      recipientEmail,
+      emailType,
+      deliveryStatus: "pending"
+    });
 
-        subject,
-        htmlContent,
+    if (!emailLog?.email_log_id) {
 
-        ...(textContent
-          ? { textContent }
-          : {})
-      });
+      throw new Error(
+        "Email log initialization failed"
+      );
 
-    await markEmailSent(
-      emailLog.email_log_id,
-      result.messageId
-    );
-
-    return {
-      success: true,
-      messageId: result.messageId
-    };
-  } catch (error) {
-    const sensitiveEmailTypes = new Set([
-      "email_verification",
-      "password_reset",
-      "two_factor_otp",
-      "email_change",
-      "journal_pin_reset",
-      "account_deletion",
-      "booking_expert_invitation",
-      "booking_expert_account_setup",
-      "booking_expert_password_reset"
-    ]);
-
-    const isSensitive =
-      sensitiveEmailTypes.has(emailType);
-
-    const failureReason = isSensitive
-      ? "Sensitive transactional email delivery failed"
-      : (
-          error?.body?.message ||
-          error?.response?.body?.message ||
-          error?.message ||
-          "Email delivery failed"
-        );
-
-    await markEmailFailed(
-      emailLog.email_log_id,
-      failureReason
-    );
-
-    if (isSensitive) {
-      throw new Error(failureReason);
     }
 
-    throw error;
-  }
-}
+  } catch {
 
-/**
- * Send one email containing both:
- * - verification OTP
- * - verification link
- */
+    reportEmailTrackingIssue(
+      "EMAIL_LOG_CREATION_FAILED",
+      null,
+      emailType
+    );
+
+    throw createEmailDeliveryError(
+      "Unable to initialize email delivery",
+      "EMAIL_LOG_CREATION_FAILED"
+    );
+
+  }
+
+
+  const emailLogId =
+    emailLog.email_log_id;
+
+  let result;
+
+
+  // ==========================================
+  // PHASE 2: CONTACT EMAIL PROVIDER
+  // ==========================================
+
+  try {
+
+    result =
+      await brevoClient
+        .transactionalEmails
+        .sendTransacEmail({
+
+          sender: {
+
+            name:
+              process.env.BREVO_SENDER_NAME ||
+              "UNWIND",
+
+            email:
+              process.env.BREVO_SENDER_EMAIL
+
+          },
+
+          to: [
+            {
+              email: recipientEmail,
+
+              ...(recipientName
+                ? { name: recipientName }
+                : {})
+            }
+          ],
+
+          subject,
+
+          htmlContent,
+
+          ...(textContent
+            ? { textContent }
+            : {})
+
+        });
+
+  } catch (error) {
+
+    const failure =
+      classifyEmailProviderFailure(error);
+
+
+    const failureReason =
+      failure.confirmedRejection
+        ? (
+            isSensitive
+              ? "Sensitive transactional email rejected"
+              : "Transactional email rejected"
+          )
+        : "Email provider acceptance could not be confirmed";
+
+
+    // Only confirmed rejections are marked failed.
+    // Uncertain attempts remain pending.
+
+    if (failure.confirmedRejection) {
+
+      try {
+
+        await markEmailFailed(
+          emailLogId,
+          failureReason
+        );
+
+      } catch {
+
+        reportEmailTrackingIssue(
+          "EMAIL_FAILURE_STATUS_UPDATE_FAILED",
+          emailLogId,
+          emailType
+        );
+
+      }
+
+    } else {
+
+      reportEmailTrackingIssue(
+        "EMAIL_DELIVERY_UNCERTAIN",
+        emailLogId,
+        emailType
+      );
+
+    }
+
+
+    throw createEmailDeliveryError(
+      failureReason,
+      failure.code,
+      emailLogId
+    );
+
+  }
+
+
+  // ==========================================
+  // PHASE 3: VALIDATE PROVIDER RESPONSE
+  // ==========================================
+
+  const messageId =
+    typeof result?.messageId === "string"
+      ? result.messageId.trim()
+      : null;
+
+
+  if (!messageId) {
+
+    reportEmailTrackingIssue(
+      "EMAIL_PROVIDER_RESPONSE_UNCERTAIN",
+      emailLogId,
+      emailType
+    );
+
+    throw createEmailDeliveryError(
+      "Email provider acceptance could not be confirmed",
+      "EMAIL_DELIVERY_UNCERTAIN",
+      emailLogId
+    );
+
+  }
+
+
+  // ==========================================
+  // PHASE 4: RECORD PROVIDER ACCEPTANCE
+  // ==========================================
+
+  let trackingPersisted = true;
+
+  try {
+
+    await markEmailSent(
+      emailLogId,
+      messageId
+    );
+
+  } catch {
+
+    trackingPersisted = false;
+
+    reportEmailTrackingIssue(
+      "EMAIL_ACCEPTANCE_STATUS_UPDATE_FAILED",
+      emailLogId,
+      emailType
+    );
+
+  }
+
+
+  // ==========================================
+  // PHASE 5: RETURN DELIVERY RESULT
+  // ==========================================
+
+  return {
+
+    success: true,
+
+    messageId,
+
+    emailLogId,
+
+    deliveryStatus: "sent",
+
+    trackingPersisted
+
+  };
+
+}
 export async function sendVerificationEmail({
   userId,
   recipientEmail,
