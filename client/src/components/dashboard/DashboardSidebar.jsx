@@ -18,9 +18,11 @@ PanelLeftOpen,
   MessagesSquare,
   Settings,
   ShieldAlert,
-  UserRound,
-  UsersRound,
-  X
+ UserRound,
+UsersRound,
+BriefcaseBusiness,
+FileCheck,
+X
 } from "lucide-react";
 
 import {
@@ -147,6 +149,22 @@ const navigationSections = [
         label: "Direct Messages",
         to: "/dashboard/messages",
         icon: MessageCircleHeart
+      }
+    ]
+  },
+
+ {
+    title: "Professional Services",
+    items: [
+      {
+        label: "Become an Expert",
+        to: "/dashboard/become-an-expert",
+        icon: BriefcaseBusiness
+      },
+      {
+        label: "Expert Application",
+        to: "/dashboard/expert-application",
+        icon: FileCheck
       }
     ]
   },
