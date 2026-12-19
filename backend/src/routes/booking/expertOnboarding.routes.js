@@ -1,19 +1,21 @@
 import express from "express";
 
 import rateLimit from "express-rate-limit";
-
+import {
+    verifyExpertInvitationSchema,
+    setupExpertPasswordSchema,
+    confirmExpertParticipationSchema
+} from "../../validators/booking/onboarding.validator.js";
 import {
     validate
 } from "../../middleware/validate.js";
 
-import {
-    verifyExpertInvitationSchema,
-    setupExpertPasswordSchema
-} from "../../validators/booking/onboarding.validator.js";
+
 
 import {
     verifyInvitationOTP,
-    completeExpertPasswordSetup
+    completeExpertPasswordSetup,
+    confirmParticipation
 } from "../../controllers/booking/expertOnboarding.controller.js";
 
 
@@ -55,6 +57,20 @@ const passwordSetupLimiter = rateLimit({
     }
 });
 
+const participationConfirmationLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+
+    limit: 10,
+
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+
+    message: {
+        success: false,
+        message:
+            "Too many confirmation attempts. Please try again later."
+    }
+});
 
 // ============================================
 // SECURITY HEADERS
@@ -101,5 +117,15 @@ router.post(
     completeExpertPasswordSetup
 );
 
+router.post(
+    "/confirm-participation",
 
+    participationConfirmationLimiter,
+
+    validate({
+        body: confirmExpertParticipationSchema
+    }),
+
+    confirmParticipation
+);
 export default router;

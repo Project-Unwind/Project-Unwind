@@ -588,10 +588,7 @@ const result = await inviteExpert({
                     "invited"
                 );
 
-                assert.equal(
-                    expert.expert_username,
-                    null
-                );
+              assert.ok(expert.expert_username);
 
                 assert.equal(
                     expert.is_listed,
@@ -973,10 +970,7 @@ await t.test(
             "invited"
         );
 
-        assert.equal(
-            expert.expert_username,
-            null
-        );
+     assert.ok(expert.expert_username);
     }
 );
 
@@ -1302,15 +1296,19 @@ await t.test(
             "otp_verified"
         );
 
-        assert.equal(
-            result.emailSent,
-            true
-        );
+     assert.equal(
+    result.passwordSetupRequired,
+    true
+);
 
-        assert.equal(
-            Object.hasOwn(result, "setupToken"),
-            false
-        );
+assert.ok(result.expertUsername);
+
+assert.match(
+    result.setupToken,
+    /^[A-Za-z0-9_-]{43}$/
+);
+
+state.setupToken = result.setupToken;
 
         assert.equal(
             Object.hasOwn(result, "otp"),
@@ -1439,38 +1437,19 @@ await t.test(
 // TEST 35
 
 await t.test(
-    "Password setup email generated correctly",
+    "Password setup authorization returned directly",
     () => {
         assert.equal(
             capturedEmails.accountSetups.length,
-            1
-        );
-
-        const email =
-            capturedEmails.accountSetups[0];
-
-        assert.equal(
-            email.recipientEmail,
-            state.eligibleUser.email
-        );
-
-        assert.equal(
-            email.expertUsername,
-            state.expertUsername
-        );
-
-        assert.equal(
-            email.userId,
-            state.eligibleUser.user_id
+            0
         );
 
         assert.match(
-            email.setupToken,
+            state.setupToken,
             /^[A-Za-z0-9_-]{43}$/
         );
 
-        state.setupToken =
-            email.setupToken;
+        assert.ok(state.expertUsername);
     }
 );
 
@@ -1579,10 +1558,10 @@ await t.test(
             error => error.statusCode === 400
         );
 
-        assert.equal(
-            capturedEmails.accountSetups.length,
-            1
-        );
+      assert.equal(
+    capturedEmails.accountSetups.length,
+    0
+);
 
         const { rows } = await pool.query(
             `
@@ -1636,10 +1615,10 @@ await t.test(
             error => error.statusCode === 429
         );
 
-        assert.equal(
-            capturedEmails.accountSetups.length,
-            1
-        );
+    assert.equal(
+    capturedEmails.accountSetups.length,
+    0
+);
     }
 );
 
@@ -1863,13 +1842,13 @@ await t.test(
             "otp_verified"
         );
 
-        assert.equal(
-            capturedEmails.accountSetups.length,
-            2
-        );
+   assert.equal(
+    capturedEmails.accountSetups.length,
+    1
+);
 
-        const latestEmail =
-            capturedEmails.accountSetups[1];
+      const latestEmail =
+    capturedEmails.accountSetups[0];
 
         assert.notEqual(
             latestEmail.setupToken,
@@ -1881,8 +1860,8 @@ await t.test(
             state.expertUsername
         );
 
-        state.setupToken =
-            latestEmail.setupToken;
+       state.setupToken =
+    capturedEmails.accountSetups.at(-1).setupToken;
     }
 );
 
@@ -2424,9 +2403,9 @@ await t.test(
             error => error.statusCode === 409
         );
 
-       assert.equal(
+  assert.equal(
     capturedEmails.accountSetups.length,
-    3
+    2
 );
     }
 );
@@ -2721,10 +2700,7 @@ await t.test(
             "invited"
         );
 
-        assert.equal(
-            expert.expert_username,
-            null
-        );
+      assert.ok(expert.expert_username);
 
         const { rows } = await pool.query(
             `
@@ -2966,6 +2942,19 @@ await t.test(
             true
         );
 
+        assert.equal(
+    successful[0].value.passwordSetupRequired,
+    true
+);
+
+assert.match(
+    successful[0].value.setupToken,
+    /^[A-Za-z0-9_-]{43}$/
+);
+
+concurrencyState.setupToken =
+    successful[0].value.setupToken;
+
         for (const result of rejected) {
             assert.equal(
                 result.reason.statusCode,
@@ -3040,10 +3029,12 @@ await t.test(
                     concurrencyState.user.email
             );
 
-        assert.equal(emails.length, 1);
+ assert.equal(emails.length, 0);
 
-        concurrencyState.setupToken =
-            emails[0].setupToken;
+assert.match(
+    concurrencyState.setupToken,
+    /^[A-Za-z0-9_-]{43}$/
+);
 
         concurrencyState.setupChallengeId =
             rows[0].challenge_id;
@@ -3134,10 +3125,10 @@ await t.test(
                     concurrencyState.user.email
             );
 
-        assert.equal(emails.length, 2);
+        assert.equal(emails.length, 1);
 
-        concurrencyState.setupToken =
-            emails[1].setupToken;
+concurrencyState.setupToken =
+    emails[0].setupToken;
 
         assert.notEqual(
             concurrencyState.setupToken,
@@ -3724,10 +3715,7 @@ await t.test(
                     "invited"
                 );
 
-                assert.equal(
-                    expert.expert_username,
-                    null
-                );
+                assert.ok(expert.expert_username);
 
                 assert.equal(
                     capturedEmails.accountSetups.length,
@@ -3837,7 +3825,18 @@ await t.test(
                     "Setup Identity Expert"
                 );
 
-                await verifyInvitation();
+              const verificationResult =
+    await verifyInvitation();
+
+assert.equal(
+    verificationResult.verified,
+    true
+);
+
+assert.equal(
+    verificationResult.passwordSetupRequired,
+    true
+);
 
                 const expert = await findExpertById(
                     identityState.expertId
@@ -3848,9 +3847,13 @@ await t.test(
                 identityState.expertUsername =
                     expert.expert_username;
 
-                identityState.oldSetupToken =
-                    capturedEmails.accountSetups.at(-1)
-                        .setupToken;
+               identityState.oldSetupToken =
+    verificationResult.setupToken;
+
+assert.match(
+    identityState.oldSetupToken,
+    /^[A-Za-z0-9_-]{43}$/
+);
 
                 assert.ok(identityState.expertUsername);
 

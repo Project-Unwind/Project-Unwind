@@ -1,8 +1,10 @@
-import { randomUUID } from "node:crypto";
-
+import {
+    randomUUID,
+    createHash
+} from "node:crypto";
 import cloudinary from "../../config/cloudinary.js";
 import AppError from "../../utils/AppError.js";
-import { createHash } from "node:crypto";
+
 import {
   validateExpertDocument
 } from "../../utils/booking/expertDocumentValidation.js";
@@ -133,13 +135,14 @@ export async function retrieveExpertDocument(document) {
   }
 
  if (
-  document.scan_status !== "clean" ||
-  !document.scanned_at
+    !["pending", "clean"].includes(
+        document.scan_status
+    )
 ) {
-  throw new AppError(
-    "Document is unavailable until security checks are completed",
-    409
-  );
+    throw new AppError(
+        "This document is unavailable and must be replaced",
+        409
+    );
 }
 
   if (

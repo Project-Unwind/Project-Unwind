@@ -1,5 +1,7 @@
 import crypto from "crypto";
-
+import {
+    EXPERT_MODERATION_ACTIONS
+} from "../booking/expertModeration.service.js";
 import pool
   from "../../config/database.js";
 
@@ -35,9 +37,11 @@ function generateProposalHash({
   reason,
   durationMinutes,
   expiresAt,
-  createdAt
+  createdAt,
+  expertId = null,
+eligibleAdminIds = null
 }) {
-  const payload = [
+  const fields = [
     targetUserId,
     actionType,
     reason,
@@ -46,7 +50,15 @@ function generateProposalHash({
       ? new Date(expiresAt).toISOString()
       : "",
     new Date(createdAt).toISOString()
-  ].join("|");
+ ];
+
+const payload = expertId
+    ? JSON.stringify([
+        ...fields,
+        expertId,
+        [...eligibleAdminIds].sort()
+    ])
+    : fields.join("|");
 
   return crypto
     .createHash("sha256")
@@ -151,7 +163,8 @@ async function createProposal({
   userId,
   actionType,
   reason,
-  durationMinutes = null
+  durationMinutes = null,
+  expertId = null
 }) {
   const client =
     await pool.connect();
@@ -184,13 +197,12 @@ async function createProposal({
     }
 
 
-    if (
-      targetUser.role === "admin"
-    ) {
-      throw new Error(
-        "ADMIN_TARGET_PROTECTED"
-      );
-    }
+   if (
+    targetUser.role === "admin" &&
+    !EXPERT_MODERATION_ACTIONS.includes(actionType)
+) {
+    throw new Error("ADMIN_TARGET_PROTECTED");
+}
 
 
     /*
@@ -226,16 +238,97 @@ async function createProposal({
 
     if (
       ![
-        "long_suspension",
-        "permanent_ban"
-      ].includes(actionType)
+    "long_suspension",
+    "permanent_ban",
+    ...EXPERT_MODERATION_ACTIONS
+].includes(actionType)
     ) {
       throw new Error(
         "INVALID_PROPOSAL_ACTION"
       );
     }
 
+const isExpertAction =
+    EXPERT_MODERATION_ACTIONS.includes(actionType);
 
+let eligibleAdminIds = null;
+
+if (isExpertAction) {
+    const expertResult = await client.query(`
+        SELECT expert_id, user_id, onboarding_status,
+               restriction_type, expert_username,
+               expert_password_hash
+
+        FROM public.booking_experts
+
+        WHERE expert_id = $1::uuid
+          AND user_id = $2::uuid
+
+        FOR UPDATE
+    `, [expertId, userId]);
+
+    const expert = expertResult.rows[0];
+
+    if (
+        !expert ||
+        !expert.expert_username ||
+        !expert.expert_password_hash ||
+        !["active", "suspended"].includes(
+            expert.onboarding_status
+        )
+    ) {
+        throw new Error("EXPERT_NOT_ELIGIBLE");
+    }
+
+    if (
+        actionType === "expert_reinstatement" &&
+        !["admin_suspension", "admin_ban"].includes(
+            expert.restriction_type
+        )
+    ) {
+        throw new Error("EXPERT_NOT_ELIGIBLE");
+    }
+
+    if (
+        actionType === "expert_suspension" &&
+        expert.restriction_type === "admin_ban"
+    ) {
+        throw new Error("EXPERT_NOT_ELIGIBLE");
+    }
+
+    const pending = await client.query(`
+        SELECT proposal_id
+        FROM public.admin_moderation_proposals
+        WHERE target_expert_id = $1::uuid
+          AND status = 'pending'
+    `, [expertId]);
+
+    if (pending.rows.length) {
+        throw new Error("PENDING_PROPOSAL_EXISTS");
+    }
+
+ if (adminId === userId) {
+    throw new Error("INVALID_ADMIN");
+}
+
+const voters = await client.query(`
+    SELECT user_id
+    FROM public.users
+    WHERE role = 'admin'
+      AND account_status = 'active'
+      AND email_verified = TRUE
+      AND user_id <> $1::uuid
+    ORDER BY user_id
+`, [userId]);
+
+    eligibleAdminIds = voters.rows.map(
+        row => row.user_id
+    );
+
+    if (!eligibleAdminIds.includes(adminId)) {
+        throw new Error("INVALID_ADMIN");
+    }
+}
     /*
     |--------------------------------------------------------------------------
     | Long Suspension Validation
@@ -275,7 +368,23 @@ async function createProposal({
               1000
         );
     }
+if (actionType === "expert_suspension") {
+    normalizedDuration = Number(durationMinutes);
 
+    if (
+        !Number.isInteger(normalizedDuration) ||
+        normalizedDuration < 1 ||
+        normalizedDuration > 525600
+    ) {
+        throw new Error(
+            "INVALID_EXPERT_SUSPENSION_DURATION"
+        );
+    }
+
+    expiresAt = new Date(
+        Date.now() + normalizedDuration * 60 * 1000
+    );
+}
 
     /*
     |--------------------------------------------------------------------------
@@ -312,10 +421,9 @@ async function createProposal({
     |--------------------------------------------------------------------------
     */
 
-    const adminCount =
-      await getActiveAdminCount(
-        client
-      );
+   const adminCount = isExpertAction
+    ? eligibleAdminIds.length
+    : await getActiveAdminCount(client);
 
 
     if (adminCount < 1) {
@@ -341,23 +449,16 @@ async function createProposal({
       new Date();
 
 
-    const proposalHash =
-      generateProposalHash({
-        targetUserId:
-          userId,
-
-        actionType,
-
-        reason:
-          cleanReason,
-
-        durationMinutes:
-          normalizedDuration,
-
-        expiresAt,
-
-        createdAt
-      });
+    const proposalHash = generateProposalHash({
+    targetUserId: userId,
+    actionType,
+    reason: cleanReason,
+    durationMinutes: normalizedDuration,
+    expiresAt,
+    createdAt,
+    expertId,
+    eligibleAdminIds
+});
 
 
     /*
@@ -381,8 +482,10 @@ async function createProposal({
               required_approvals,
               proposal_hash,
               status,
-              created_at,
-              updated_at
+             created_at,
+updated_at,
+target_expert_id,
+eligible_admin_ids
             )
           VALUES (
             $1,
@@ -395,8 +498,10 @@ async function createProposal({
             $8,
             $9,
             'pending',
-            $10,
-            $10
+           $10,
+$10,
+$11,
+$12
           )
           RETURNING *
         `,
@@ -410,7 +515,9 @@ async function createProposal({
           adminCount,
           requiredApprovals,
           proposalHash,
-          createdAt
+          createdAt,
+expertId,
+eligibleAdminIds
         ]
       );
 
@@ -425,29 +532,30 @@ async function createProposal({
     |--------------------------------------------------------------------------
     */
 
-    await client.query(
-      `
-        INSERT INTO
-          admin_moderation_votes (
-            proposal_id,
-            admin_id,
-            decision,
-            proposal_hash
-          )
-        VALUES (
-          $1,
-          $2,
-          'approve',
-          $3
+   if (!isExpertAction) {
+  await client.query(
+    `
+      INSERT INTO
+        admin_moderation_votes (
+          proposal_id,
+          admin_id,
+          decision,
+          proposal_hash
         )
-      `,
-      [
-        proposal.proposal_id,
-        adminId,
-        proposalHash
-      ]
-    );
-
+      VALUES (
+        $1,
+        $2,
+        'approve',
+        $3
+      )
+    `,
+    [
+      proposal.proposal_id,
+      adminId,
+      proposalHash
+    ]
+  );
+}
 
     /*
     |--------------------------------------------------------------------------
@@ -519,8 +627,8 @@ async function createProposal({
 
       targetUser,
 
-      voting: {
-        approvals: 1,
+     voting: {
+    approvals: isExpertAction ? 0 : 1,
 
         rejections: 0,
 
@@ -848,4 +956,35 @@ getModerationProposals({
 
 
   return result.rows;
+}
+
+export async function createExpertModerationProposal({
+    adminId,
+    expertId,
+    actionType,
+    reason,
+    durationMinutes = null
+}) {
+    if (!EXPERT_MODERATION_ACTIONS.includes(actionType)) {
+        throw new Error("INVALID_PROPOSAL_ACTION");
+    }
+
+    const { rows } = await pool.query(`
+        SELECT user_id
+        FROM public.booking_experts
+        WHERE expert_id = $1::uuid
+    `, [expertId]);
+
+    if (!rows[0]) {
+        throw new Error("EXPERT_NOT_ELIGIBLE");
+    }
+
+    return createProposal({
+        adminId,
+        userId: rows[0].user_id,
+        expertId,
+        actionType,
+        reason,
+        durationMinutes
+    });
 }

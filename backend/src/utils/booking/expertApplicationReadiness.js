@@ -1,7 +1,9 @@
 import {
     APPLICATION_DECLARATION_VERSION,
     MAX_APPLICATION_DOCUMENTS,
-    PROFESSIONAL_REQUIREMENTS
+    PROFESSIONAL_REQUIREMENTS,
+    QUALIFICATION_EVIDENCE_TYPES,
+    getApplicationDocumentSlot
 } from "../../config/booking/expertApplicationPolicy.js";
 
 import {
@@ -182,84 +184,124 @@ export function evaluateApplicationReadiness({
         );
     }
 
-    // ========================================
-    // DOCUMENT REQUIREMENTS
-    // ========================================
+ // ========================================
+// DOCUMENT REQUIREMENTS
+// ========================================
 
-    if (documents.length > MAX_APPLICATION_DOCUMENTS) {
+if (documents.length > MAX_APPLICATION_DOCUMENTS) {
+    addIssue(
+        "DOCUMENT_LIMIT_EXCEEDED",
+        "Upload a maximum of five supporting documents",
+        "documents"
+    );
+}
+
+const occupiedSlots = new Set();
+
+for (const document of documents) {
+
+    const slot = getApplicationDocumentSlot(
+        document.document_type
+    );
+
+    if (!slot) {
         addIssue(
-            "DOCUMENT_LIMIT_EXCEEDED",
-            "Too many supporting documents",
+            "INVALID_DOCUMENT_TYPE",
+            "An unsupported document type was uploaded",
+            "documents"
+        );
+
+        continue;
+    }
+
+    if (occupiedSlots.has(slot)) {
+        addIssue(
+            "DUPLICATE_DOCUMENT_SLOT",
+            "Upload only one document per document category",
             "documents"
         );
     }
 
-    const cleanDocuments = documents.filter(
-        (document) =>
-            document.scan_status === "clean"
-    );
+    occupiedSlots.add(slot);
+}
 
-    const hasIdentityProof = cleanDocuments.some(
-        (document) =>
-            document.document_type === "identity_proof"
-    );
-
-    if (!hasIdentityProof) {
-        addIssue(
-            "IDENTITY_PROOF_REQUIRED",
-            "A cleared identity document is required",
-            "documents"
-        );
-    }
-
-    if (
-        documents.some(
-            (document) =>
-                document.scan_status !== "clean"
+const availableDocuments = documents.filter(
+    document =>
+        ["pending", "clean"].includes(
+            document.scan_status
         )
-    ) {
-        addIssue(
-            "DOCUMENT_SCAN_INCOMPLETE",
-            "All documents must pass security scanning",
-            "documents"
-        );
-    }
+);
 
-    const evidenceTypes = {
-        degree: ["degree_certificate"],
-        diploma: ["diploma_certificate"],
-        certification: ["training_certificate", "other"],
-        professional_registration: [
-            "registration_certificate"
-        ],
-        professional_license: [
-            "professional_license"
-        ],
-        training: ["training_certificate"],
-        other: ["other"]
-    };
+if (availableDocuments.length !== documents.length) {
+    addIssue(
+        "UNAVAILABLE_DOCUMENT",
+        "Remove or replace unavailable supporting documents",
+        "documents"
+    );
+}
 
-    for (const qualification of qualifications) {
-        const allowedTypes =
-            evidenceTypes[qualification.qualification_type]
-            ?? [];
+const hasIdentityProof = availableDocuments.some(
+    document =>
+        document.document_type === "identity_proof"
+);
 
-        const hasEvidence = cleanDocuments.some(
-            (document) =>
-                document.qualification_id ===
-                    qualification.qualification_id &&
-                allowedTypes.includes(document.document_type)
-        );
+if (!hasIdentityProof) {
+    addIssue(
+        "IDENTITY_PROOF_REQUIRED",
+        "Upload your identity proof",
+        "documents"
+    );
+}
 
-        if (!hasEvidence) {
-            addIssue(
-                "QUALIFICATION_EVIDENCE_REQUIRED",
-                `Supporting evidence required for ${qualification.qualification_name}`,
-                "documents"
-            );
-        }
-    }
+function hasQualificationEvidence(qualification) {
 
+    const allowedTypes =
+        QUALIFICATION_EVIDENCE_TYPES[
+            qualification.qualification_type
+        ] || [];
+
+    return availableDocuments.some(
+        document =>
+            document.qualification_id ===
+                qualification.qualification_id &&
+            allowedTypes.includes(
+                document.document_type
+            )
+    );
+}
+
+if (
+    requirements?.requiresDegree &&
+    !degrees.some(hasQualificationEvidence)
+) {
+    addIssue(
+        "DEGREE_EVIDENCE_REQUIRED",
+        "Upload evidence of your academic degree",
+        "documents"
+    );
+}
+
+if (
+    requirements?.requiresRegistration &&
+    !validRegistrations.some(hasQualificationEvidence)
+) {
+    addIssue(
+        "REGISTRATION_EVIDENCE_REQUIRED",
+        "Upload evidence of your current professional registration or licence",
+        "documents"
+    );
+}
+
+if (
+    qualifications.length > 0 &&
+    !qualifications.some(hasQualificationEvidence)
+) {
+    addIssue(
+        "QUALIFICATION_EVIDENCE_REQUIRED",
+        "Upload evidence of at least one professional qualification",
+        "documents"
+    );
+}
     // ========================================
     // DECLARATION
     // ========================================

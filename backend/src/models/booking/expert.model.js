@@ -278,7 +278,36 @@ export const resetExpertOnboarding = async (
 // ============================================
 // COMPLETE EXPERT OTP VERIFICATION
 // ============================================
+export const reserveExpertUsername = async (
+    expertId,
+    username,
+    db
+) => {
+    if (!db || db === pool) {
+        throw new Error(
+            "A transaction client is required"
+        );
+    }
 
+    const { rows } = await db.query(`
+        UPDATE public.booking_experts AS e
+
+        SET
+            expert_username = COALESCE(
+                e.expert_username,
+                $2
+            ),
+            updated_at = clock_timestamp()
+
+        WHERE e.expert_id = $1::uuid
+          AND e.onboarding_status = 'invited'
+          AND e.expert_password_hash IS NULL
+
+        RETURNING ${EXPERT_FIELDS}
+    `, [expertId, username]);
+
+    return rows[0] || null;
+};
 export const markExpertOtpVerified = async (
     expertId,
     expertUsername,

@@ -220,16 +220,30 @@ export async function getAdminApplicationDetails({
             applicationId
         )
     ]);
-
+const { rows: workflows } = await pool.query(`
+    SELECT
+        status,
+        confirmed_at,
+        scheduled_at,
+        completed_at,
+        confirmation_email_status,
+        invitation_email_status,
+        attempt_count,
+        failure_code
+    FROM public.booking_expert_onboarding_workflows
+    WHERE application_id = $1::uuid
+`, [applicationId]);
     return {
-        application,
+    application,
 
-        ...publicRevisionEvidence(evidence),
+    ...publicRevisionEvidence(evidence),
 
-        reviews,
-        informationRequests,
-        votingRounds
-    };
+    reviews,
+    informationRequests,
+    votingRounds,
+
+    onboardingWorkflow: workflows[0] || null
+};
 }
 
 
@@ -433,7 +447,7 @@ export async function startAdminApplicationReview({
 
         if (
             !applicant ||
-            applicant.role !== "user" ||
+            !["user", "admin"].includes(applicant.role) ||
             applicant.account_status !== "active" ||
             !applicant.email_verified
         ) {
@@ -501,7 +515,7 @@ export async function startAdminApplicationReview({
             evidence.documents.length === 0 ||
             evidence.documents.some(
                 document =>
-                    document.scan_status !== "clean"
+                   !["pending", "clean"].includes(document.scan_status)
             )
         ) {
             throw new AppError(

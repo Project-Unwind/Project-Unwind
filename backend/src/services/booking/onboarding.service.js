@@ -12,6 +12,9 @@ import {
 } from "../../models/booking/expert.model.js";
 
 import {
+    createExpertOnboardingWorkflow
+} from "./expertOnboardingWorkflow.service.js";
+import {
     activateExpertAccount
 } from "../../models/booking/expert.model.js";
 
@@ -30,6 +33,7 @@ import {
 } from "../password.service.js";
 import {
     provisionApprovedExpert,
+    provisionMajorityApprovedExpert,
     mapProvisioningError,
     assertExpertProvisioningAuthorization
 } from "./expertProvisioning.service.js";
@@ -38,7 +42,8 @@ import {
 } from "../../validators/booking/onboarding.validator.js";
 
 import {
-    markExpertOtpVerified
+    markExpertOtpVerified,
+    reserveExpertUsername
 } from "../../models/booking/expert.model.js";
 import {
     BOOKING_AUDIT_ACTIONS,
@@ -282,15 +287,137 @@ const resolveDisplayName = (
 // ============================================
 // CREATE INVITATION RECORD
 // ============================================
+const reserveOnboardingUsername = async (
+    expert,
+    db
+) => {
+    if (expert.expert_username) {
+        return expert;
+    }
 
+    for (let attempt = 0; attempt < 5; attempt++) {
+
+        const username =
+            await generateUniqueExpertUsername(
+                expert.display_name,
+                db
+            );
+
+        await db.query(
+            "SAVEPOINT reserve_expert_username"
+        );
+
+        try {
+
+            const updatedExpert =
+                await reserveExpertUsername(
+                    expert.expert_id,
+                    username,
+                    db
+                );
+
+            if (!updatedExpert) {
+                throw new AppError(
+                    "Expert onboarding state has changed",
+                    409
+                );
+            }
+
+            await db.query(
+                "RELEASE SAVEPOINT reserve_expert_username"
+            );
+
+            return updatedExpert;
+
+        } catch (error) {
+
+            await db.query(
+                "ROLLBACK TO SAVEPOINT reserve_expert_username"
+            );
+
+            await db.query(
+                "RELEASE SAVEPOINT reserve_expert_username"
+            );
+
+            const collision =
+                error.code === "23505" &&
+                [
+                    "booking_experts_expert_username_key",
+                    "idx_booking_expert_username_lower"
+                ].includes(error.constraint);
+
+            if (!collision) {
+                throw error;
+            }
+        }
+    }
+
+    throw new AppError(
+        "Unable to reserve expert username",
+        503
+    );
+};
 const issueInvitation = async ({
     expertId,
     adminUserId,
     emailIdentityVersion,
     db
 }) => {
-    const challenge =
-        createOtpChallenge(expertId);
+    const workflowResult = await db.query(`
+    SELECT
+        status,
+        (
+            confirmed_at IS NOT NULL
+            AND scheduled_at <= clock_timestamp()
+        ) AS eligible_for_invitation
+
+    FROM public.booking_expert_onboarding_workflows
+
+    WHERE expert_id = $1
+
+    FOR UPDATE
+`, [expertId]);
+
+const workflow = workflowResult.rows[0];
+
+if (
+    workflow &&
+    (
+        !workflow.eligible_for_invitation ||
+        ![
+            "processing",
+            "invitation_issued"
+        ].includes(workflow.status)
+    )
+) {
+    throw new AppError(
+        "Participation confirmation and scheduled onboarding must be completed first",
+        409
+    );
+}
+    const expert = await lockExpertById(
+    expertId,
+    db
+);
+
+if (
+    !expert ||
+    expert.onboarding_status !== "invited"
+) {
+    throw new AppError(
+        "Expert is not eligible for onboarding",
+        409
+    );
+}
+
+const reservedExpert =
+    await reserveOnboardingUsername(
+        expert,
+        db
+    );
+
+const challenge =
+    createOtpChallenge(expertId);
 
     const invitation = await createInvitation({
         expertId,
@@ -305,10 +432,12 @@ const issueInvitation = async ({
         maxAttempts: challenge.maxAttempts
     }, db);
 
-    return {
-        invitation,
-        otp: challenge.otp
-    };
+ return {
+    invitation,
+    otp: challenge.otp,
+    expertUsername:
+        reservedExpert.expert_username
+};
 };
 
 
@@ -388,7 +517,7 @@ const deliverOnboardingEmail = async ({
 
 };
 
-const deliverInvitation = async (
+export const deliverInvitation = async (
     {
         expert,
         user,
@@ -397,7 +526,28 @@ const deliverInvitation = async (
     },
     sendInvitation = sendExpertInvitationEmail
 ) => {
+const currentExpert =
+    await findExpertWithUserDetails(
+        expert.expert_id
+    );
 
+if (
+    !currentExpert ||
+    !currentExpert.expert_username ||
+    currentExpert.onboarding_status !== "invited" ||
+    currentExpert.user_account_status !== "active" ||
+    currentExpert.email_verified !== true ||
+    currentExpert.email !== user.email ||
+    !emailIdentityVersionsMatch(
+        invitation.email_identity_version,
+        currentExpert.email_identity_version
+    )
+) {
+    throw new AppError(
+        "Expert invitation is no longer eligible",
+        409
+    );
+}
     const delivery =
         await deliverOnboardingEmail({
 
@@ -420,6 +570,9 @@ const deliverInvitation = async (
 
                 displayName:
                     expert.display_name,
+
+                expertUsername:
+    currentExpert.expert_username,
 
                 invitationId:
                     invitation.invitation_id,
@@ -476,7 +629,102 @@ const deliverInvitation = async (
 // ============================================
 // INVITE DATABASE-AUTHORIZED EXPERT
 // ============================================
+export const prepareMajorityApprovedConfirmation = async (
+    {
+        applicationId,
+        adminUserId,
+        adminSessionId,
+        ipAddress = null
+    },
+    db
+) => {
 
+    const {
+        expert,
+        user,
+        profile,
+        grantId
+    } = await provisionMajorityApprovedExpert({
+        applicationId,
+        adminUserId,
+        adminSessionId
+    }, db);
+
+    assertExpertEligibility(user);
+
+    if (
+        !profile?.profileId ||
+        !profile?.revisionId ||
+        profile.sourceApplicationId !== applicationId ||
+        profile.revisionNumber !== 1 ||
+        profile.publicationStatus !== "unpublished" ||
+        expert.is_listed !== false
+    ) {
+        throw new AppError(
+            "Expert profile initialization is incomplete",
+            500
+        );
+    }
+
+    const {
+        workflow,
+        confirmationToken
+    } = await createExpertOnboardingWorkflow({
+        applicationId,
+        expert,
+        user,
+        adminUserId
+    }, db);
+
+    await createBookingAuditLog({
+        adminId: adminUserId,
+
+        action:
+            BOOKING_AUDIT_ACTIONS.EXPERT_INVITED,
+
+        targetType:
+            BOOKING_AUDIT_TARGETS.EXPERT,
+
+        targetId: expert.expert_id,
+
+        reason:
+            "Expert provisioned following majority approval; awaiting participation confirmation",
+
+        oldValue: null,
+
+        newValue: {
+            onboarding_status:
+                expert.onboarding_status,
+            workflow_status:
+                workflow.status,
+            is_listed: false,
+            profile_initialized: true
+        },
+
+        metadata: {
+            grant_id: grantId,
+            application_id: applicationId,
+            expert_id: expert.expert_id,
+            linked_user_id: expert.user_id,
+            admin_session_id: adminSessionId,
+            profile_id: profile.profileId,
+            profile_revision_id: profile.revisionId,
+            workflow_id: workflow.workflow_id,
+            confirmation_required: true,
+            profile_publication_required: true
+        },
+
+        ipAddress
+    }, db);
+
+    return {
+        expert,
+        user,
+        profile,
+        workflow,
+        confirmationToken
+    };
+};
 export const inviteExpert = async (
     {
         adminUserId,
@@ -1642,10 +1890,26 @@ export const verifyExpertInvitation = async (
         throw result.verificationError;
     }
 
-    return deliverAccountSetup(
-        result,
-        sendSetup
-    );
+   return {
+    verified: true,
+
+    onboardingStatus:
+        result.expert.onboarding_status,
+
+    expertUsername:
+        result.expert.expert_username,
+
+    setupToken:
+        result.challenge.setupToken,
+
+    expiresAt:
+        result.challenge.expiresAt,
+
+    passwordSetupRequired: true,
+
+    message:
+        "Email verified. Create your expert password."
+};
 };
 
 
@@ -2067,10 +2331,25 @@ export const setupExpertPassword = async (
                 db
             );
 
+            await db.query(`
+    UPDATE public.booking_expert_onboarding_workflows
+
+    SET
+        status = 'completed',
+        completed_at = clock_timestamp(),
+        failure_code = NULL,
+        updated_at = clock_timestamp()
+
+    WHERE expert_id = $1::uuid
+      AND status = 'invitation_issued'
+`, [updatedExpert.expert_id]);
+
             return updatedExpert;
         }
     );
 
+    // Send welcome email after successful activation.
+    
     return {
         success: true,
 
@@ -2331,4 +2610,268 @@ await createBookingAuditLog(
     }
 
     return result;
+};
+
+// ============================================
+// PROCESS SCHEDULED EXPERT ONBOARDING
+// ============================================
+
+export const processScheduledExpertOnboarding = async (
+    workflowId
+) => {
+
+    const result = await withTransaction(async db => {
+
+        const metadataResult = await db.query(`
+            SELECT expert_id, user_id
+            FROM public.booking_expert_onboarding_workflows
+            WHERE workflow_id = $1::uuid
+        `, [workflowId]);
+
+        const metadata = metadataResult.rows[0];
+
+        if (!metadata) {
+            return null;
+        }
+
+        // Preserve existing expert -> user lock order.
+
+        const expert = await lockExpertById(
+            metadata.expert_id,
+            db
+        );
+
+        const user = await lockUserIdentityById(
+            metadata.user_id,
+            db
+        );
+
+        const workflowResult = await db.query(`
+            SELECT *,
+                (
+                    scheduled_at <= clock_timestamp()
+                    AND (
+                        next_attempt_at IS NULL
+                        OR next_attempt_at <= clock_timestamp()
+                    )
+                ) AS ready_for_processing
+
+            FROM public.booking_expert_onboarding_workflows
+
+            WHERE workflow_id = $1::uuid
+
+            FOR UPDATE
+        `, [workflowId]);
+
+        const workflow = workflowResult.rows[0];
+
+        if (
+            !workflow ||
+            workflow.status !== "scheduled" ||
+            !workflow.confirmed_at ||
+            !workflow.ready_for_processing
+        ) {
+            return null;
+        }
+
+        // Revalidate eligibility at execution time.
+
+        if (
+            !expert ||
+            !user ||
+            expert.user_id !== workflow.user_id ||
+            expert.onboarding_status !== "invited" ||
+            user.account_status !== "active" ||
+            user.email_verified !== true ||
+            !emailIdentityVersionsMatch(
+                String(workflow.email_identity_version),
+                String(user.email_identity_version)
+            )
+        ) {
+
+            await db.query(`
+                UPDATE public.booking_expert_onboarding_workflows
+
+                SET
+                    status = 'cancelled',
+                    failure_code = 'IDENTITY_OR_ELIGIBILITY_CHANGED',
+                    updated_at = clock_timestamp()
+
+                WHERE workflow_id = $1::uuid
+            `, [workflowId]);
+
+            return null;
+        }
+
+        const authorization = await db.query(`
+            SELECT public.booking_has_valid_expert_authorization(
+                $1::uuid
+            ) AS authorized
+        `, [expert.expert_id]);
+
+        if (!authorization.rows[0]?.authorized) {
+
+            await db.query(`
+                UPDATE public.booking_expert_onboarding_workflows
+
+                SET
+                    status = 'cancelled',
+                    failure_code = 'AUTHORIZATION_INVALID',
+                    updated_at = clock_timestamp()
+
+                WHERE workflow_id = $1::uuid
+            `, [workflowId]);
+
+            return null;
+        }
+
+        // Claim the workflow inside the transaction.
+
+        await db.query(`
+            UPDATE public.booking_expert_onboarding_workflows
+
+            SET
+                status = 'processing',
+                processing_started_at = clock_timestamp(),
+                attempt_count = attempt_count + 1,
+                failure_code = NULL,
+                updated_at = clock_timestamp()
+
+            WHERE workflow_id = $1::uuid
+        `, [workflowId]);
+
+        // Generate OTP only when onboarding is due.
+
+        const {
+            invitation,
+            otp
+        } = await issueInvitation({
+
+            expertId:
+                expert.expert_id,
+
+            adminUserId:
+                workflow.approved_by,
+
+            emailIdentityVersion:
+                user.email_identity_version,
+
+            db
+        });
+
+        if (!invitation) {
+            throw new AppError(
+                "Unable to issue scheduled invitation",
+                500
+            );
+        }
+
+        await db.query(`
+            UPDATE public.booking_expert_onboarding_workflows
+
+            SET
+                status = 'invitation_issued',
+                invitation_id = $2::uuid,
+                invitation_email_status = 'pending',
+                processing_started_at = NULL,
+                next_attempt_at = NULL,
+                updated_at = clock_timestamp()
+
+            WHERE workflow_id = $1::uuid
+        `, [
+            workflowId,
+            invitation.invitation_id
+        ]);
+
+        await createBookingAuditLog({
+
+            adminId:
+                workflow.approved_by,
+
+            action:
+                BOOKING_AUDIT_ACTIONS.EXPERT_INVITED,
+
+            targetType:
+                BOOKING_AUDIT_TARGETS.EXPERT,
+
+            targetId:
+                expert.expert_id,
+
+            reason:
+                "Scheduled onboarding issued following participation confirmation",
+
+            oldValue: {
+                workflow_status: "scheduled"
+            },
+
+            newValue: {
+                workflow_status: "invitation_issued",
+                invitation_id: invitation.invitation_id
+            },
+
+            metadata: {
+                workflow_id: workflowId,
+                application_id: workflow.application_id,
+                confirmed_at: workflow.confirmed_at,
+                scheduled_at: workflow.scheduled_at,
+                execution_source: "onboarding_worker"
+            },
+
+            ipAddress: null
+
+        }, db);
+
+        return {
+            expert,
+            user,
+            invitation,
+            otp
+        };
+    });
+
+    if (!result) {
+        return null;
+    }
+
+    // Never send an OTP before the transaction commits.
+
+    const delivery = await deliverInvitation(result);
+
+    const emailStatus = delivery.emailSent
+        ? "sent"
+        : ["failed", "not_sent"].includes(
+            delivery.emailDeliveryStatus
+        )
+            ? "failed"
+            : "unknown";
+
+    await pool.query(`
+        UPDATE public.booking_expert_onboarding_workflows
+
+        SET
+            invitation_email_status = $3,
+            failure_code = CASE
+                WHEN $3 = 'sent' THEN NULL
+                ELSE 'INVITATION_EMAIL_RECOVERY_REQUIRED'
+            END,
+            updated_at = clock_timestamp()
+
+        WHERE workflow_id = $1::uuid
+          AND invitation_id = $2::uuid
+          AND invitation_email_status = 'pending'
+    `, [
+        workflowId,
+        result.invitation.invitation_id,
+        emailStatus
+    ]);
+
+    return {
+        workflowId,
+        invitationId:
+            result.invitation.invitation_id,
+        emailSent:
+            delivery.emailSent,
+        emailDeliveryStatus:
+            emailStatus
+    };
 };

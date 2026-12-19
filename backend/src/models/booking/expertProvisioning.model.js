@@ -73,7 +73,29 @@ export const lockProvisioningAdminSession = async (
 // ============================================
 // EXECUTE CONTROLLED DATABASE PROVISIONING
 // ============================================
+export const issueApprovedApplicationGrant = async (
+    applicationId,
+    db
+) => {
+    requireTransaction(db);
 
+    const { rows } = await db.query(
+        `
+        SELECT public.booking_issue_expert_access_grant(
+            $1::uuid,
+            $2::text,
+            $3::integer
+        ) AS grant_id
+        `,
+        [
+            applicationId,
+            "Automatic authorization following majority approval",
+            24
+        ]
+    );
+
+    return rows[0]?.grant_id ?? null;
+};
 export const provisionExpertFromGrant = async (
     grantId,
     db
@@ -203,7 +225,7 @@ export const findExpertProvisioningAuthorization = async (
 
           AND u.account_status = 'active'
 
-          AND u.role = 'user'
+          AND u.role IN ('user', 'admin')
 
           AND u.email_verified = TRUE
 
@@ -759,22 +781,21 @@ export const inheritExpertProfileDocuments = async (
 
           AND g.status = 'consumed'
 
-          AND d.scan_status = 'clean'
-
-          AND d.scanned_at IS NOT NULL
+         AND d.scan_status IN ('pending', 'clean')
 
           AND d.storage_provider = 'cloudinary'
 
           AND d.storage_delivery_type = 'authenticated'
 
-          AND d.document_type IN (
-              'degree_certificate',
-              'diploma_certificate',
-              'professional_license',
-              'registration_certificate',
-              'experience_certificate',
-              'training_certificate'
-          )
+     AND d.document_type IN (
+    'degree_certificate',
+    'diploma_certificate',
+    'professional_license',
+    'registration_certificate',
+    'experience_certificate',
+    'training_certificate',
+    'other'
+)
 
           AND (
               (

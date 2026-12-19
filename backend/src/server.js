@@ -2,7 +2,10 @@ import dotenv from "dotenv";
 import http from "http";
 
 dotenv.config();
-
+import {
+    startExpertOnboardingWorker,
+    stopExpertOnboardingWorker
+} from "./services/booking/expertOnboarding.worker.js";
 import app from "./app.js";
 import pool from "./config/database.js";
 import initializeSocket from "./config/socket.js";
@@ -57,22 +60,23 @@ async function startServer() {
     |--------------------------------------------------------------------------
     */
 
-    httpServer.listen(
-      PORT,
-      () => {
-        console.log(
-          `UNWIND backend running successfully on port ${PORT}`
-        );
-
-        console.log(
-          `Environment: ${
-            process.env.NODE_ENV ||
-            "development"
-          }`
-        );
-      }
+   httpServer.listen(
+  PORT,
+  () => {
+    console.log(
+      `UNWIND backend running successfully on port ${PORT}`
     );
 
+    console.log(
+      `Environment: ${
+        process.env.NODE_ENV ||
+        "development"
+      }`
+    );
+
+    startExpertOnboardingWorker();
+  }
+);
     httpServer.on(
       "error",
       error => {
@@ -136,7 +140,7 @@ async function shutdownServer(
   );
 
   try {
-   
+await stopExpertOnboardingWorker();   
 
     /*
     |--------------------------------------------------------------------------

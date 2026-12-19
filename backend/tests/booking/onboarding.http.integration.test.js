@@ -3,10 +3,13 @@ import { test } from "node:test";
 import { randomUUID } from "node:crypto";
 import dotenv from "dotenv";
 
-dotenv.config();
+dotenv.config({
+    path: ".env.test",
+    override: true
+});
 
 const EXPECTED_DB_HOST =
-    "ep-lucky-fire-aod5nz60-pooler.c-2.ap-southeast-1.aws.neon.tech";
+    process.env.TEST_DATABASE_HOST;
 
 const enabled =
     process.env.BOOKING_INTEGRATION_TESTS === "true";
@@ -33,21 +36,28 @@ test(
             EXPECTED_DB_HOST
         );
 
-        assert.notEqual(
-            process.env.NODE_ENV,
-            "production"
-        );
+        assert.equal(process.env.NODE_ENV, "test");
+assert.ok(EXPECTED_DB_HOST);
 
 
         // ============================================
         // IMPORT APPLICATION MODULES
         // ============================================
 
-        const { default: pool } =
-            await import("../../src/config/database.js");
+   const { default: pool } =
+    await import("../../src/config/database.js");
 
-        const { default: brevoClient } =
-            await import("../../src/config/brevo.js");
+const {
+    assertM5TestEnvironment,
+    createApprovedExpertGrant
+} = await import(
+    "../helpers/m5ExpertFixture.js"
+);
+
+assertM5TestEnvironment();
+
+const { default: brevoClient } =
+    await import("../../src/config/brevo.js");
 
         const { generateAccessToken } =
             await import("../../src/utils/generateTokens.js");
@@ -83,102 +93,28 @@ test(
         // ============================================
 
         t.after(async () => {
+    try {
+        if (server) {
+            await new Promise((resolve, reject) => {
+                server.close(error => {
+                    if (error) reject(error);
+                    else resolve();
+                });
 
-            try {
+                server.closeAllConnections();
+            });
+        }
 
-                if (server) {
-                    await new Promise((resolve, reject) => {
-                        server.close(error => {
-                            if (error) reject(error);
-                            else resolve();
-                        });
+        console.log(
+            `[CLEANUP] ${createdUserIds.length} synthetic HTTP test users retained`
+        );
 
-                        server.closeAllConnections();
-                    });
-                }
-
-                if (createdUserIds.length > 0) {
-
-                    const db = await pool.connect();
-
-                    try {
-
-                        await db.query("BEGIN");
-
-                        await db.query(
-                            `
-                                DELETE FROM admin_audit_logs
-                                WHERE admin_id = ANY($1::uuid[])
-                                  AND action LIKE 'booking_%'
-                            `,
-                            [createdUserIds]
-                        );
-
-                        await db.query(
-                            `
-                                DELETE FROM admin_access_sessions
-                                WHERE admin_id = ANY($1::uuid[])
-                            `,
-                            [createdUserIds]
-                        );
-
-                        await db.query(
-                            `
-                                DELETE FROM email_logs
-                                WHERE user_id = ANY($1::uuid[])
-                            `,
-                            [createdUserIds]
-                        );
-
-                        await db.query(
-                            `
-                                DELETE FROM booking_experts
-                                WHERE user_id = ANY($1::uuid[])
-                            `,
-                            [createdUserIds]
-                        );
-
-                        const { rowCount } = await db.query(
-                            `
-                                DELETE FROM users
-                                WHERE user_id = ANY($1::uuid[])
-                                  AND email LIKE '%@example.invalid'
-                            `,
-                            [createdUserIds]
-                        );
-
-                        assert.equal(
-                            rowCount,
-                            createdUserIds.length
-                        );
-
-                        await db.query("COMMIT");
-
-                        console.log(
-                            `[CLEANUP] ${rowCount} HTTP test users removed`
-                        );
-
-                    } catch (error) {
-
-                        await db.query("ROLLBACK");
-                        throw error;
-
-                    } finally {
-
-                        db.release();
-                    }
-                }
-
-            } finally {
-
-                t.mock.restoreAll();
-
-                capturedEmails.length = 0;
-
-                await pool.end();
-            }
-        });
-
+    } finally {
+        t.mock.restoreAll();
+        capturedEmails.length = 0;
+        await pool.end();
+    }
+});
 
         // ============================================
         // MOCK BREVO TRANSPORT
@@ -295,9 +231,10 @@ test(
             } = {}
         ) => {
 
-            const headers = {
-                "Content-Type": "application/json"
-            };
+          const headers = {
+    "Content-Type": "application/json",
+    Origin: new URL(process.env.FRONTEND_URL).origin
+};
 
             if (token) {
                 headers.Authorization =
@@ -399,12 +336,24 @@ test(
             "admin"
         );
 
-        state.member = await createUser("member");
+       state.member = await createUser("member");
 
-        state.candidate = await createUser("expert");
+state.candidate = await createUser("expert");
 
-        state.adminToken =
-            generateAccessToken(state.admin);
+state.candidateGrant =
+    await createApprovedExpertGrant({
+        userId: state.candidate.user_id,
+        displayName: "HTTP Test Expert"
+    });
+
+state.memberGrant =
+    await createApprovedExpertGrant({
+        userId: state.member.user_id,
+        displayName: "HTTP Revocation Test Expert"
+    });
+
+state.adminToken =
+    generateAccessToken(state.admin);
 
         state.memberToken =
             generateAccessToken(state.member);
@@ -554,13 +503,13 @@ test(
             "07 - Admin successfully invites expert",
             async () => {
 
-                const result = await adminRequest(
-                    invitePath,
-                    {
-                        email: state.candidate.email,
-                        displayName: "HTTP Test Expert"
-                    }
-                );
+               const result = await adminRequest(
+    invitePath,
+    {
+        grantId: state.candidateGrant.grantId,
+        confirmation: true
+    }
+);
 
                 assert.equal(result.status, 201);
                 assert.equal(result.data.success, true);
@@ -594,12 +543,13 @@ test(
             "08 - Duplicate expert invitation rejected",
             async () => {
 
-                const result = await adminRequest(
-                    invitePath,
-                    {
-                        email: state.candidate.email
-                    }
-                );
+             const result = await adminRequest(
+    invitePath,
+    {
+        grantId: state.candidateGrant.grantId,
+        confirmation: true
+    }
+);
 
                 assert.equal(result.status, 409);
                 assert.equal(capturedEmails.length, 1);
@@ -704,10 +654,17 @@ test(
                     true
                 );
 
-                assert.equal(
-                    result.data.data.emailSent,
-                    true
-                );
+             assert.equal(
+    result.data.data.passwordSetupRequired,
+    true
+);
+
+assert.ok(result.data.data.expertUsername);
+
+assert.match(
+    result.data.data.setupToken,
+    /^[A-Za-z0-9_-]{43}$/
+);
 
                 assert.equal(
                     result.data.data.onboardingStatus,
@@ -719,9 +676,8 @@ test(
                     "no-store"
                 );
 
-                state.setupToken = extractSetupToken(
-                    state.candidate.email
-                );
+              state.setupToken = result.data.data.setupToken;
+state.expertUsername = result.data.data.expertUsername;
             }
         );
 
@@ -932,12 +888,13 @@ test(
             "20 - Admin can revoke pending invitation",
             async () => {
 
-                const invited = await adminRequest(
-                    invitePath,
-                    {
-                        email: state.member.email
-                    }
-                );
+              const invited = await adminRequest(
+    invitePath,
+    {
+        grantId: state.memberGrant.grantId,
+        confirmation: true
+    }
+);
 
                 assert.equal(invited.status, 201);
 
@@ -1060,7 +1017,7 @@ test(
                     [createdUserIds]
                 );
 
-                assert.equal(rows.length, 4);
+               assert.equal(rows.length, 3);
 
                 for (const row of rows) {
 
@@ -1070,10 +1027,10 @@ test(
                     );
                 }
 
-                assert.equal(
-                    capturedEmails.length,
-                    4
-                );
+          assert.equal(
+    capturedEmails.length,
+    3
+);
             }
         );
 

@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-
+import {
+    APPLICATION_DECLARATION_VERSION
+} from "../../src/config/booking/expertApplicationPolicy.js";
 import {
     evaluateApplicationReadiness
 } from "../../src/utils/booking/expertApplicationReadiness.js";
@@ -39,7 +41,7 @@ function createApplication() {
             email_identity_version: "1",
 
             declaration_accepted: true,
-            declaration_version: "1.0",
+           declaration_version: APPLICATION_DECLARATION_VERSION,
             declaration_accepted_at:
                 new Date().toISOString()
         },
@@ -198,12 +200,15 @@ test("11 - Missing identity document", () => {
     assertIssue(app, "IDENTITY_PROOF_REQUIRED");
 });
 
-test("12 - Pending malware scan blocks submission", () => {
+test("12 - Pending manual review permits submission", () => {
     const app = createApplication();
 
     app.documents[0].scan_status = "pending";
 
-    assertIssue(app, "DOCUMENT_SCAN_INCOMPLETE");
+    const result = evaluateApplicationReadiness(app);
+
+    assert.equal(result.ready, true);
+    assert.equal(result.issues.length, 0);
 });
 
 test("13 - Infected document blocks submission", () => {
@@ -211,26 +216,23 @@ test("13 - Infected document blocks submission", () => {
 
     app.documents[1].scan_status = "infected";
 
-    assertIssue(app, "DOCUMENT_SCAN_INCOMPLETE");
+    assertIssue(app, "UNAVAILABLE_DOCUMENT");
 });
 
-test("14 - Failed scan blocks submission", () => {
+test("14 - Failed document blocks submission", () => {
     const app = createApplication();
 
     app.documents[2].scan_status = "failed";
 
-    assertIssue(app, "DOCUMENT_SCAN_INCOMPLETE");
+    assertIssue(app, "UNAVAILABLE_DOCUMENT");
 });
 
-test("15 - Missing qualification evidence", () => {
+test("15 - Missing degree evidence", () => {
     const app = createApplication();
 
     app.documents.splice(1, 1);
 
-    assertIssue(
-        app,
-        "QUALIFICATION_EVIDENCE_REQUIRED"
-    );
+    assertIssue(app, "DEGREE_EVIDENCE_REQUIRED");
 });
 
 test("16 - Evidence linked to wrong qualification", () => {
@@ -239,10 +241,7 @@ test("16 - Evidence linked to wrong qualification", () => {
     app.documents[1].qualification_id =
         "registration-1";
 
-    assertIssue(
-        app,
-        "QUALIFICATION_EVIDENCE_REQUIRED"
-    );
+    assertIssue(app, "DEGREE_EVIDENCE_REQUIRED");
 });
 
 test("17 - Incorrect evidence document type", () => {
@@ -250,10 +249,7 @@ test("17 - Incorrect evidence document type", () => {
 
     app.documents[1].document_type = "other";
 
-    assertIssue(
-        app,
-        "QUALIFICATION_EVIDENCE_REQUIRED"
-    );
+    assertIssue(app, "DEGREE_EVIDENCE_REQUIRED");
 });
 
 test("18 - Missing declaration acceptance", () => {
@@ -284,7 +280,7 @@ test("21 - Excessive document count", () => {
     const app = createApplication();
 
     app.documents = Array.from(
-        { length: 31 },
+        { length: 6 },
         (_, index) => ({
             document_id: `document-${index}`,
             document_type: "identity_proof",
@@ -310,15 +306,15 @@ test("22 - Multiple incomplete requirements", () => {
     assert.ok(result.issues.length >= 3);
 });
 
-test("23 - Unscanned evidence cannot satisfy qualification", () => {
+test("23 - Pending manual review satisfies evidence requirement", () => {
     const app = createApplication();
 
     app.documents[1].scan_status = "pending";
 
-    assertIssue(
-        app,
-        "QUALIFICATION_EVIDENCE_REQUIRED"
-    );
+    const result = evaluateApplicationReadiness(app);
+
+    assert.equal(result.ready, true);
+    assert.equal(result.issues.length, 0);
 });
 
 test("24 - Wellness coach does not require registration", () => {
@@ -351,4 +347,38 @@ test("25 - Psychiatrist requires registration", () => {
     app.qualifications.pop();
 
     assertIssue(app, "REGISTRATION_REQUIRED");
+});
+
+test("26 - Duplicate document slot blocks submission", () => {
+    const app = createApplication();
+
+    app.documents.push({
+        document_id: "document-4",
+        document_type: "identity_proof",
+        qualification_id: null,
+        scan_status: "pending"
+    });
+
+    assertIssue(app, "DUPLICATE_DOCUMENT_SLOT");
+});
+
+test("27 - Missing registration evidence blocks submission", () => {
+    const app = createApplication();
+
+    app.documents.pop();
+
+    assertIssue(app, "REGISTRATION_EVIDENCE_REQUIRED");
+});
+
+test("28 - Unsupported document type blocks submission", () => {
+    const app = createApplication();
+
+    app.documents.push({
+        document_id: "document-4",
+        document_type: "unsupported_type",
+        qualification_id: null,
+        scan_status: "pending"
+    });
+
+    assertIssue(app, "INVALID_DOCUMENT_TYPE");
 });

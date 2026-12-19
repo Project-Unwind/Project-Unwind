@@ -3,10 +3,13 @@ import test from "node:test";
 import crypto from "node:crypto";
 import dotenv from "dotenv";
 
-dotenv.config();
+dotenv.config({
+    path: ".env.test",
+    override: true
+});
 
 const EXPECTED_DB_HOST =
-    "ep-lucky-fire-aod5nz60-pooler.c-2.ap-southeast-1.aws.neon.tech";
+    process.env.TEST_DATABASE_HOST;
 
 test(
     "M3 Expert Authentication Integration",
@@ -21,10 +24,8 @@ test(
         // DATABASE SAFETY GUARD
         // ============================================
 
-        assert.notEqual(
-            process.env.NODE_ENV,
-            "production"
-        );
+       assert.equal(process.env.NODE_ENV, "test");
+assert.ok(EXPECTED_DB_HOST);
 
         assert.equal(
             new URL(process.env.DATABASE_URL).hostname,
@@ -36,14 +37,23 @@ test(
             EXPECTED_DB_HOST
         );
 
-        const { default: pool } =
-            await import("../../src/config/database.js");
+       const { default: pool } =
+    await import("../../src/config/database.js");
 
-        const {
-            createPasswordHash
-        } = await import(
-            "../../src/services/password.service.js"
-        );
+const {
+    assertM5TestEnvironment,
+    createActiveExpertFixture
+} = await import(
+    "../helpers/m5ExpertFixture.js"
+);
+
+assertM5TestEnvironment();
+
+const {
+    createPasswordHash
+} = await import(
+    "../../src/services/password.service.js"
+);
 
         const {
             loginExpert,
@@ -115,137 +125,76 @@ test(
         // AUTOMATIC CLEANUP
         // ============================================
 
-        t.after(async () => {
-            try {
-                if (server) {
-                    await new Promise((resolve, reject) => {
-                        server.close(error =>
-                            error ? reject(error) : resolve()
-                        );
-                    });
-                }
+     t.after(async () => {
+    try {
+        if (server) {
+            await new Promise((resolve, reject) => {
+                server.close(error =>
+                    error ? reject(error) : resolve()
+                );
 
-                if (createdUserIds.length > 0) {
+                server.closeAllConnections();
+            });
+        }
 
-                    await pool.query(
-                        `
-                        DELETE FROM booking_experts
-                        WHERE user_id = ANY($1::uuid[])
-                        `,
-                        [createdUserIds]
-                    );
+        console.log(
+            `[CLEANUP] ${createdUserIds.length} synthetic users retained in disposable test database`
+        );
 
-                    await pool.query(
-                        `
-                        DELETE FROM email_logs
-                        WHERE user_id = ANY($1::uuid[])
-                        `,
-                        [createdUserIds]
-                    );
-
-                    const result = await pool.query(
-                        `
-                        DELETE FROM users
-                        WHERE user_id = ANY($1::uuid[])
-                          AND email LIKE '%@example.invalid'
-                        `,
-                        [createdUserIds]
-                    );
-
-                    assert.equal(
-                        result.rowCount,
-                        createdUserIds.length
-                    );
-
-                    console.log(
-                        `[CLEANUP] ${result.rowCount} synthetic users removed`
-                    );
-                }
-            } finally {
-                await pool.end();
-            }
-        });
+    } finally {
+        await pool.end();
+    }
+});
 
         // ============================================
         // SYNTHETIC EXPERT FIXTURE
         // ============================================
+const createExpert = async (label) => {
 
-        const createExpert = async (label) => {
+    const username =
+        `m3_${label}_${runId}`;
 
-            const username =
-                `m3_${label}_${runId}`;
+    const email =
+        `${username}@example.invalid`;
 
-            const email =
-                `${username}@example.invalid`;
+    const passwordHash =
+        await createPasswordHash(originalPassword);
 
-            const passwordHash =
-                await createPasswordHash(
-                    originalPassword
-                );
+    const { rows } = await pool.query(
+        `
+        INSERT INTO users (
+            email,
+            username,
+            password_hash,
+            role,
+            account_status,
+            email_verified
+        )
+        VALUES (
+            $1, $2, $3,
+            'user', 'active', TRUE
+        )
+        RETURNING user_id
+        `,
+        [email, username, passwordHash]
+    );
 
-            const userResult = await pool.query(
-                `
-                INSERT INTO users (
-                    email,
-                    username,
-                    password_hash,
-                    role,
-                    account_status,
-                    email_verified
-                )
-                VALUES (
-                    $1, $2, $3,
-                    'user', 'active', TRUE
-                )
-                RETURNING
-                    user_id,
-                    email_identity_version
-                `,
-                [
-                    email,
-                    username,
-                    passwordHash
-                ]
-            );
+    const user = rows[0];
 
-            const user = userResult.rows[0];
+    createdUserIds.push(user.user_id);
 
-            createdUserIds.push(user.user_id);
+    const expert = await createActiveExpertFixture({
+        userId: user.user_id,
+        username,
+        passwordHash,
+        displayName: `Synthetic ${label}`
+    });
 
-            const expertResult = await pool.query(
-                `
-                INSERT INTO booking_experts (
-                    user_id,
-                    expert_username,
-                    expert_password_hash,
-                    onboarding_status,
-                    display_name,
-                    verified_email_version,
-                    is_listed
-                )
-                VALUES (
-                    $1, $2, $3,
-                    'active', $4, $5, FALSE
-                )
-                RETURNING expert_id
-                `,
-                [
-                    user.user_id,
-                    username,
-                    passwordHash,
-                    `Synthetic ${label}`,
-                    user.email_identity_version
-                ]
-            );
-
-            return {
-                expertId:
-                    expertResult.rows[0].expert_id,
-                userId: user.user_id,
-                username,
-                email
-            };
-        };
+    return {
+        ...expert,
+        email
+    };
+};
 
         const expert = await createExpert("primary");
         const otherExpert = await createExpert("other");
@@ -2129,11 +2078,17 @@ await t.test(
 // 63 — SENSITIVE EMAIL ERROR SANITIZATION
 // ============================================
 
+// ============================================
+// 63 — SENSITIVE EMAIL ERROR SANITIZATION
+// ============================================
+
 await t.test(
     "63 - Sensitive provider errors are sanitized",
     async () => {
 
         simulateEmailFailure = true;
+
+        let emailLogId;
 
         try {
 
@@ -2149,9 +2104,23 @@ await t.test(
                 }),
                 error => {
                     assert.equal(
-                        error.message,
-                        "Sensitive transactional email delivery failed"
+                        error.name,
+                        "EmailDeliveryError"
                     );
+
+                    assert.equal(
+                        error.message,
+                        "Email provider acceptance could not be confirmed"
+                    );
+
+                    assert.equal(
+                        error.code,
+                        "EMAIL_DELIVERY_UNCERTAIN"
+                    );
+
+                    assert.ok(error.emailLogId);
+
+                    emailLogId = error.emailLogId;
 
                     return true;
                 }
@@ -2161,24 +2130,33 @@ await t.test(
                 `
                 SELECT
                     delivery_status,
-                    failure_reason
+                    failure_reason,
+                    brevo_message_id,
+                    sent_at
                 FROM email_logs
-                WHERE user_id = $1
+                WHERE email_log_id = $1
+                  AND user_id = $2
                   AND email_type =
                       'booking_expert_password_reset'
-                  AND delivery_status = 'failed'
                 `,
-                [finalExpert.userId]
+                [
+                    emailLogId,
+                    finalExpert.userId
+                ]
             );
 
-            assert.ok(rows.length > 0);
+            assert.equal(rows.length, 1);
 
-            for (const row of rows) {
-                assert.equal(
-                    row.failure_reason,
-                    "Sensitive transactional email delivery failed"
-                );
-            }
+            const log = rows[0];
+
+            assert.equal(
+                log.delivery_status,
+                "pending"
+            );
+
+            assert.equal(log.failure_reason, null);
+            assert.equal(log.brevo_message_id, null);
+            assert.equal(log.sent_at, null);
 
         } finally {
             simulateEmailFailure = false;

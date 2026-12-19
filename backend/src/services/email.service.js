@@ -92,7 +92,8 @@ const SENSITIVE_EMAIL_TYPES = new Set([
   "account_deletion",
   "booking_expert_invitation",
   "booking_expert_account_setup",
-  "booking_expert_password_reset"
+  "booking_expert_password_reset",
+  "booking_expert_confirmation"
 ]);
 
 
@@ -260,7 +261,22 @@ export async function sendTransactionalEmail({
 
         });
 
-  } catch (error) {
+} catch (error) {
+
+    console.error("[BREVO_DIAGNOSTIC]", {
+      emailType,
+      statusCode:
+        error?.statusCode ??
+        error?.response?.statusCode ??
+        error?.response?.status ??
+        error?.status ??
+        null,
+
+      providerCode:
+        error?.body?.code ??
+        error?.response?.data?.code ??
+        null
+    });
 
     const failure =
       classifyEmailProviderFailure(error);

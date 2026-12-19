@@ -90,7 +90,9 @@ export const createAuthChallenge = async (
     }
 const sessionBoundChallengeTypes = [
     "passkey_registration",
-    "expert_account_deletion"
+    "expert_account_deletion",
+    "expert_username_change",
+    "expert_password_change"
 ];
 
 const webAuthnChallengeTypes = [
@@ -139,14 +141,18 @@ if (webAuthnChallengeTypes.includes(challengeType)) {
         }
     }
 
-    if (
-        challengeType === "expert_account_deletion" &&
-        expiryMinutes > 5
-    ) {
-        throw new Error(
-            "Deletion challenge cannot exceed five minutes"
-        );
-    }
+ if (
+    [
+        "expert_account_deletion",
+        "expert_username_change",
+        "expert_password_change"
+    ].includes(challengeType) &&
+    expiryMinutes > 5
+) {
+    throw new Error(
+        "Sensitive action challenge cannot exceed five minutes"
+    );
+}
 }
 
 if (

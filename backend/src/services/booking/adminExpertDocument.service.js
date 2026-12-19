@@ -50,13 +50,14 @@ export async function getAdminExpertApplicationDocument({
         );
     }
 
-    if (document.scan_status !== "clean") {
-        throw new AppError(
-            "Document is unavailable for viewing",
-            409
-        );
-    }
-
+if (
+    !["pending", "clean"].includes(document.scan_status)
+) {
+    throw new AppError(
+        "This document is unavailable and must be replaced",
+        409
+    );
+}
     // External retrieval occurs outside a DB transaction.
 
     const retrievedDocument =
@@ -102,17 +103,19 @@ export async function getAdminExpertApplicationDocument({
                 db
             );
 
-        if (
-            !currentDocument ||
-            currentDocument.scan_status !== "clean" ||
-            currentDocument.sha256_checksum !==
-                document.sha256_checksum
-        ) {
-            throw new AppError(
-                "Document is no longer available",
-                409
-            );
-        }
+       if (
+    !currentDocument ||
+    !["pending", "clean"].includes(
+        currentDocument.scan_status
+    ) ||
+    currentDocument.sha256_checksum !==
+        document.sha256_checksum
+) {
+    throw new AppError(
+        "Document is no longer available",
+        409
+    );
+}
 
         await createAdminApplicationAuditLog(
             {

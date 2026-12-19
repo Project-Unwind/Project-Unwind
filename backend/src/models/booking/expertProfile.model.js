@@ -842,9 +842,8 @@ export async function copyProfileRevisionEvidence(
 
         WHERE d.revision_id = $1
 
-          AND d.scan_status = 'clean'
-          AND d.scanned_at IS NOT NULL
-          AND d.storage_delivery_type = 'authenticated'
+        AND d.scan_status IN ('pending', 'clean')
+AND d.storage_delivery_type = 'authenticated'
 
           AND (
               (
@@ -879,9 +878,8 @@ export async function copyProfileRevisionEvidence(
         FROM booking_expert_credential_documents
 
         WHERE revision_id = $1
-          AND scan_status = 'clean'
-          AND scanned_at IS NOT NULL
-          AND storage_delivery_type = 'authenticated'
+    AND scan_status IN ('pending', 'clean')
+AND storage_delivery_type = 'authenticated'
         `,
         [sourceRevisionId]
     );
@@ -1037,10 +1035,9 @@ export async function getProfileEvidenceSummary(
                 FROM booking_expert_credential_documents d
 
                 WHERE d.revision_id = r.revision_id
-                  AND d.scan_status = 'clean'
-                  AND d.scanned_at IS NOT NULL
-                  AND d.storage_delivery_type = 'authenticated'
-            ) AS clean_document_count,
+                 AND d.scan_status IN ('pending', 'clean')
+AND d.storage_delivery_type = 'authenticated'
+            ) AS available_document_count,
 
             (
                 SELECT COUNT(*)::integer
@@ -1049,9 +1046,8 @@ export async function getProfileEvidenceSummary(
 
                 WHERE d.revision_id = r.revision_id
                   AND (
-                      d.scan_status <> 'clean'
-                      OR d.scanned_at IS NULL
-                      OR d.storage_delivery_type <> 'authenticated'
+                      d.scan_status NOT IN ('pending', 'clean')
+OR d.storage_delivery_type <> 'authenticated'
                   )
             ) AS unsafe_document_count,
 
@@ -1129,9 +1125,8 @@ export async function markProfileRevisionSubmitted(
               WHERE d.revision_id = r.revision_id
 
                 AND (
-                    d.scan_status <> 'clean'
-                    OR d.scanned_at IS NULL
-                    OR d.storage_delivery_type <> 'authenticated'
+                   d.scan_status NOT IN ('pending', 'clean')
+OR d.storage_delivery_type <> 'authenticated'
                 )
           )
 

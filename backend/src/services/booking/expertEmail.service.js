@@ -16,13 +16,16 @@ import {
 export const BOOKING_EMAIL_TYPES = Object.freeze({
     EXPERT_INVITATION: "booking_expert_invitation",
     EXPERT_ACCOUNT_SETUP: "booking_expert_account_setup",
-    EXPERT_PASSWORD_RESET: "booking_expert_password_reset"
+    EXPERT_PASSWORD_RESET: "booking_expert_password_reset",
+    EXPERT_CONFIRMATION: "booking_expert_confirmation",
+    EXPERT_WELCOME: "booking_expert_welcome"
 });
 
 export const EXPERT_EMAIL_ROUTES = Object.freeze({
     VERIFY_INVITATION: "/expert/verify-invitation",
     SETUP_PASSWORD: "/expert/setup-password",
-    RESET_PASSWORD: "/expert/reset-password"
+    RESET_PASSWORD: "/expert/reset-password",
+    CONFIRM_PARTICIPATION: "/expert/confirm-participation"
 });
 
 // ============================================
@@ -147,15 +150,18 @@ export const buildExpertInvitationPayload = ({
     userId,
     recipientEmail,
     displayName,
+    expertUsername,
     invitationId,
     otp
 }) => {
+
     const verificationUrl =
         buildExpertVerificationUrl(invitationId);
 
     const template =
         createExpertInvitationEmail({
             displayName,
+            expertUsername,
             otp,
             verificationUrl
         });
@@ -388,4 +394,313 @@ export const sendExpertPasswordResetEmail = async (
     });
 
  return normalizeExpertEmailDelivery(result);
+};
+
+// ============================================
+// EXPERT PARTICIPATION CONFIRMATION
+// ============================================
+
+export const buildExpertConfirmationUrl = (
+    confirmationToken
+) => {
+
+    if (
+        typeof confirmationToken !== "string" ||
+        !/^[A-Za-z0-9_-]{43}$/.test(
+            confirmationToken
+        )
+    ) {
+        throw new Error(
+            "Invalid expert confirmation token"
+        );
+    }
+
+    const url = new URL(
+        EXPERT_EMAIL_ROUTES.CONFIRM_PARTICIPATION,
+        getFrontendOrigin()
+    );
+
+    url.hash = new URLSearchParams({
+        token: confirmationToken
+    }).toString();
+
+    return url.toString();
+};
+
+
+const escapeExpertEmailHtml = (value) =>
+    String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+
+
+export const sendExpertConfirmationEmail = async (
+    {
+        userId,
+        recipientEmail,
+        displayName,
+        confirmationToken
+    },
+    sendEmail = sendTransactionalEmail
+) => {
+
+    const confirmationUrl =
+        buildExpertConfirmationUrl(
+            confirmationToken
+        );
+
+    const safeName =
+        escapeExpertEmailHtml(
+            displayName || "Expert"
+        );
+
+    const safeUrl =
+        escapeExpertEmailHtml(
+            confirmationUrl
+        );
+
+    const result = await sendEmail({
+
+        userId,
+
+        recipientEmail,
+
+        recipientName: displayName || null,
+
+        emailType:
+            BOOKING_EMAIL_TYPES.EXPERT_CONFIRMATION,
+
+        subject:
+            "Congratulations! Your Unwind Expert application is approved",
+
+        htmlContent: `
+            <div style="
+                max-width:600px;
+                margin:auto;
+                padding:32px;
+                font-family:Arial,sans-serif;
+                color:#172033;
+                line-height:1.7;
+            ">
+
+                <h2 style="color:#1558C9;">
+                    Project Unwind
+                </h2>
+
+                <h1>
+                    Congratulations, ${safeName}!
+                </h1>
+
+                <p>
+                    Your application to become an
+                    Unwind Expert has been approved
+                    by our verification team.
+                </p>
+
+                <p>
+                    We are pleased to welcome you
+                    to our professional community.
+                </p>
+
+                <p>
+                    Confirm your participation
+                    using the button below.
+                </p>
+
+                <a href="${safeUrl}"
+                   style="
+                       display:inline-block;
+                       padding:14px 24px;
+                       background:#1558C9;
+                       color:#ffffff;
+                       border-radius:8px;
+                       text-decoration:none;
+                   ">
+                    Confirm participation
+                </a>
+
+                <h3>What happens next?</h3>
+
+                <ol>
+                    <li>
+                        Confirm your participation.
+                    </li>
+
+                  <li>
+    Receive your expert username and
+    one-time verification code.
+</li>
+
+<li>
+    Enter the verification code to
+    verify your email address.
+</li>
+
+<li>
+    Create your expert account password
+    and access your professional workspace.
+</li>
+                    <li>
+                        Complete your professional profile.
+                    </li>
+                </ol>
+
+                <p>
+                    Your confirmation link is valid
+                    for seven days.
+                </p>
+
+                <p>
+                    Your professional profile will
+                    require separate approval before
+                    becoming publicly available.
+                </p>
+
+                <hr />
+
+                <p>
+                    Project Unwind — Expert Services
+                </p>
+
+            </div>
+        `,
+
+        textContent: [
+            `Congratulations, ${displayName || "Expert"}!`,
+            "",
+            "Your Unwind Expert application has been approved.",
+            "",
+            "Confirm your participation:",
+            confirmationUrl,
+            "",
+           "Confirm your participation to receive your expert username and OTP.",
+"Verify your OTP and create your password directly on Unwind.",
+            "",
+            "This confirmation link expires in seven days.",
+            "",
+            "Project Unwind — Expert Services"
+        ].join("\n")
+
+    });
+
+    return normalizeExpertEmailDelivery(result);
+};
+
+
+// ============================================
+// EXPERT ACTIVATION WELCOME EMAIL
+// ============================================
+
+export const sendExpertWelcomeEmail = async (
+    {
+        userId,
+        recipientEmail,
+        displayName,
+        expertUsername
+    },
+    sendEmail = sendTransactionalEmail
+) => {
+
+    const dashboardUrl = new URL(
+        "/dashboard/expert-dashboard",
+        getFrontendOrigin()
+    ).toString();
+
+    const safeName =
+        escapeExpertEmailHtml(displayName);
+
+    const safeUsername =
+        escapeExpertEmailHtml(expertUsername);
+
+    const result = await sendEmail({
+
+        userId,
+
+        recipientEmail,
+
+        recipientName: displayName || null,
+
+        emailType:
+            BOOKING_EMAIL_TYPES.EXPERT_WELCOME,
+
+        subject:
+            "Welcome to Unwind Expert Services",
+
+        htmlContent: `
+            <div style="
+                max-width:600px;
+                margin:auto;
+                padding:32px;
+                font-family:Arial,sans-serif;
+                color:#172033;
+                line-height:1.7;
+            ">
+
+                <h2>Project Unwind</h2>
+
+                <h1>Welcome, ${safeName}!</h1>
+
+                <p>
+                    Your expert account has been
+                    successfully activated.
+                </p>
+
+                <p>
+                    Your Expert User ID:
+                    <strong>${safeUsername}</strong>
+                </p>
+
+                <p>
+                    Visit your Expert Dashboard
+                    to complete your professional
+                    profile and configure your
+                    account security.
+                </p>
+
+                <a href="${escapeExpertEmailHtml(dashboardUrl)}"
+                   style="
+                       display:inline-block;
+                       padding:14px 24px;
+                       background:#1558C9;
+                       color:#ffffff;
+                       border-radius:8px;
+                       text-decoration:none;
+                   ">
+                    Open Expert Dashboard
+                </a>
+
+                <p>
+                    Your profile will become public
+                    only after separate verification
+                    and approval.
+                </p>
+
+                <hr />
+
+                <p>
+                    Project Unwind — Expert Services
+                </p>
+
+            </div>
+        `,
+
+        textContent: [
+            `Welcome, ${displayName}!`,
+            "",
+            "Your expert account is now active.",
+            `Expert User ID: ${expertUsername}`,
+            "",
+            dashboardUrl,
+            "",
+            "Complete your professional profile and account security.",
+            "",
+            "Project Unwind — Expert Services"
+        ].join("\n")
+
+    });
+
+    return normalizeExpertEmailDelivery(result);
 };

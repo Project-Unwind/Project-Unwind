@@ -11,7 +11,13 @@ import * as voteModel from
 import {
     lockApplicantIdentity
 } from "../../models/booking/expertApplication.model.js";
+import {
+    prepareMajorityApprovedConfirmation
+} from "./onboarding.service.js";
 
+import {
+    deliverExpertConfirmation
+} from "./expertOnboardingWorkflow.service.js";
 import {
     applicationVoteSchema,
     applicationVotingParamsSchema
@@ -179,7 +185,7 @@ async function verifyVotingRevision({
     if (
         documents.length === 0 ||
         documents.some(
-            document => document.scan_status !== "clean"
+            document => !["pending", "clean"].includes(document.scan_status)
         )
     ) {
         throw new AppError(
@@ -204,6 +210,7 @@ async function executeMajorityDecision({
     application,
     round,
     adminId,
+    adminSessionId,
     outcome,
     evidence
 }, db) {
@@ -394,12 +401,39 @@ async function executeMajorityDecision({
         }
     }, db);
 
-    return {
-        application: updatedApplication,
-        round: finalizedRound,
-        review,
-        informationRequest
-    };
+let provisioning = null;
+
+if (outcome === "approved") {
+
+    provisioning =
+        await prepareMajorityApprovedConfirmation({
+            applicationId: application.application_id,
+            adminUserId: adminId,
+            adminSessionId
+        }, db);
+}
+
+const finalApplication = provisioning
+    ? await applicationModel.lockAdminApplication(
+        application.application_id,
+        db
+    )
+    : updatedApplication;
+
+if (!finalApplication) {
+    throw new AppError(
+        "Unable to retrieve finalized application",
+        500
+    );
+}
+
+return {
+    application: finalApplication,
+    round: finalizedRound,
+    review,
+    informationRequest,
+    provisioning
+};
 }
 
 
@@ -430,7 +464,7 @@ export async function submitAdminApplicationVote({
         );
     }
 
-    return withTransaction(async db => {
+    const result = await withTransaction(async db => {
 
         await assertEligibleReviewAdmin(
             adminId,
@@ -475,7 +509,7 @@ export async function submitAdminApplicationVote({
 
         if (
             !applicant ||
-            applicant.role !== "user" ||
+            !["user", "admin"].includes(applicant.role) ||
             applicant.account_status !== "active" ||
             !applicant.email_verified
         ) {
@@ -641,15 +675,15 @@ export async function submitAdminApplicationVote({
             };
 
         } else if (outcome !== "pending") {
-
-            finalization =
-                await executeMajorityDecision({
-                    application,
-                    round,
-                    adminId,
-                    outcome,
-                    evidence
-                }, db);
+finalization =
+    await executeMajorityDecision({
+        application,
+        round,
+        adminId,
+        adminSessionId,
+        outcome,
+        evidence
+    }, db);
         }
 
         if (finalization) {
@@ -708,10 +742,77 @@ export async function submitAdminApplicationVote({
                 outcome
             },
 
-            finalized:
-                finalization !== null,
+        finalized:
+            finalization !== null,
 
-            finalization
-        };
-    });
+        finalization
+    };
+});
+
+// The transaction has successfully committed.
+if (result.finalization?.provisioning) {
+
+    const {
+        provisioning,
+        ...safeFinalization
+    } = result.finalization;
+
+    const delivery =
+        await deliverExpertConfirmation(
+            provisioning
+        );
+
+    return {
+        ...result,
+
+        finalization: {
+            ...safeFinalization,
+
+            provisioning: {
+                completed: true,
+
+                expertId:
+                    provisioning.expert.expert_id,
+
+                onboardingStatus:
+                    provisioning.expert.onboarding_status,
+
+                profileId:
+                    provisioning.profile.profileId,
+
+                profilePublicationRequired: true,
+
+                workflowId:
+                    delivery.workflowId,
+
+                workflowStatus:
+                    delivery.status,
+
+                confirmationRequired: true,
+
+                confirmationExpiresAt:
+                    delivery.confirmationExpiresAt,
+
+                emailSent:
+                    delivery.emailSent,
+
+                emailDeliveryStatus:
+                    delivery.emailDeliveryStatus,
+
+                emailTrackingPersisted:
+                    delivery.emailTrackingPersisted,
+
+                emailRecoveryRequired:
+                    delivery.emailRecoveryRequired,
+
+                recoveryAction:
+                    delivery.emailRecoveryRequired
+                        ? "resend_confirmation"
+                        : null
+            }
+        }
+    };
+}
+
+return result;
 }

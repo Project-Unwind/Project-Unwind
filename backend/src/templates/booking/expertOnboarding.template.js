@@ -308,6 +308,34 @@ const createBaseEmail = ({
     >
 
     <title>${escapeHtml(title)}</title>
+
+    <style>
+    @keyframes unwindOtpReveal {
+        from {
+            transform: translateY(5px);
+            background-color: #F3F5F1;
+        }
+
+        to {
+            transform: translateY(0);
+            background-color: #E5EDE3;
+        }
+    }
+
+    .unwind-otp-digit {
+        animation-name: unwindOtpReveal;
+        animation-duration: 500ms;
+        animation-timing-function: ease-out;
+        animation-fill-mode: both;
+        animation-iteration-count: 1;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .unwind-otp-digit {
+            animation: none !important;
+        }
+    }
+</style>
 </head>
 
 <body style="
@@ -465,14 +493,25 @@ const createBaseEmail = ({
 
 export const createExpertInvitationEmail = ({
     displayName,
+    expertUsername,
     otp,
     verificationUrl
 }) => {
+
     if (
         typeof otp !== "string" ||
         !/^[0-9]{6}$/.test(otp)
     ) {
         throw new Error("Invalid invitation OTP");
+    }
+
+    if (
+        typeof expertUsername !== "string" ||
+        !/^[A-Za-z][A-Za-z0-9_]{2,79}$/.test(
+            expertUsername
+        )
+    ) {
+        throw new Error("Invalid Expert User ID");
     }
 
     validateActionUrl(verificationUrl);
@@ -487,128 +526,147 @@ export const createExpertInvitationEmail = ({
         BOOKING_OTP_CONFIG.EXPIRY_MINUTES;
 
     const subject =
-        "Your Unwind Expert application has been approved";
+        "Your Unwind Expert username and verification code";
+
+    const otpDigits = otp.split("").map(
+        (digit, index) => `
+            <td
+                class="unwind-otp-digit"
+                align="center"
+                bgcolor="${BRAND.HIGHLIGHT}"
+                style="
+                    width:14%;
+                    padding:14px 2px;
+                    border:1px solid ${BRAND.SECONDARY};
+                    border-radius:9px;
+                    font-size:26px;
+                    font-weight:700;
+                    color:${BRAND.PRIMARY};
+                    animation-delay:${index * 80}ms;
+                "
+            >
+                ${escapeHtml(digit)}
+            </td>
+        `
+    ).join("");
 
     const content = `
-        <h2 style="
-            margin:0 0 20px;
-            color:${BRAND.PRIMARY};
-            font-size:28px;
-            line-height:1.3;
-        ">
-            Your application is approved.
-        </h2>
 
-        <p>Hi ${safeName},</p>
+        <div style="text-align:center;">
 
-        <p>
-            We are pleased to inform you that your
-            application to join the
-            <strong>Unwind Expert Network</strong>
-            has been approved following our
-            professional verification and review process.
-        </p>
+            <p style="
+                color:${BRAND.MUTED};
+                font-size:11px;
+                font-weight:600;
+                letter-spacing:2px;
+            ">
+                SECURE ACCOUNT ACTIVATION
+            </p>
+
+            <h2 style="
+                margin:12px 0;
+                color:${BRAND.PRIMARY};
+                font-size:30px;
+                line-height:1.3;
+            ">
+                One step closer.
+            </h2>
+
+            <p>
+                Hi ${safeName}, your participation
+                has been confirmed.
+            </p>
+
+            <p style="color:${BRAND.MUTED};">
+                Verify your email to activate your
+                professional workspace.
+            </p>
+
+            <p style="
+                font-size:12px;
+                color:${BRAND.PRIMARY};
+                font-weight:600;
+                margin:24px 0;
+            ">
+                &#10003; Approved
+                &nbsp;&mdash;&nbsp;
+                &#10003; Confirmed
+                &nbsp;&mdash;&nbsp;
+                Activate
+            </p>
+
+        </div>
 
         ${createHighlightCard({
-            label: "APPLICATION STATUS",
-            value: "Approved",
+            label: "YOUR EXPERT USERNAME",
+            value: expertUsername,
             description:
-                "Your expert account access has been authorized."
+                "Your username for expert account login."
         })}
 
-        <p>
-            Your expert account is now ready for
-            the onboarding process. To get started,
-            verify your invitation using the
-            one-time code below.
-        </p>
-
-        ${createHighlightCard({
-            label: "YOUR VERIFICATION CODE",
-            value: otp,
-            description: `Valid for ${expiry} minutes`
-        })}
-
-        ${createButton(
-            "Verify invitation",
-            verificationUrl
-        )}
-
-        ${createSecurityNotice(
-            "Never share this verification code with anyone. " +
-            "Unwind will never ask you to disclose your OTP."
-        )}
-
-        <h3 style="
-            color:${BRAND.PRIMARY};
-            font-size:18px;
+        <p style="
+            text-align:center;
+            font-size:11px;
+            font-weight:600;
+            letter-spacing:2px;
+            color:${BRAND.MUTED};
             margin:28px 0 12px;
         ">
-            Your onboarding journey
-        </h3>
-
-        <ol style="
-            padding-left:20px;
-            line-height:1.9;
-        ">
-            <li>Verify your invitation.</li>
-            <li>Receive your Expert User ID.</li>
-            <li>Create your expert account password.</li>
-            <li>Sign in and configure your account security.</li>
-            <li>Review and complete your professional profile.</li>
-            <li>Submit your profile for publication review.</li>
-        </ol>
+            ONE-TIME VERIFICATION CODE
+        </p>
 
         <table
             role="presentation"
             width="100%"
-            cellspacing="0"
+            cellspacing="5"
             cellpadding="0"
             border="0"
-            style="margin:24px 0;"
         >
             <tr>
-                <td style="
-                    background-color:${BRAND.HIGHLIGHT};
-                    border:1px solid ${BRAND.BORDER};
-                    padding:18px;
-                    border-radius:10px;
-                ">
-                    <p style="
-                        margin:0 0 8px;
-                        font-weight:600;
-                        color:${BRAND.PRIMARY};
-                    ">
-                        Professional profile publication
-                    </p>
-
-                    <p style="
-                        margin:0;
-                        font-size:13px;
-                        line-height:1.7;
-                        color:${BRAND.MUTED};
-                    ">
-                        Application approval and expert account
-                        activation do not automatically publish
-                        your professional profile.
-
-                        Your profile must undergo a separate
-                        administrator approval process before
-                        becoming publicly visible on
-                        Unwind's Book a Session platform.
-                    </p>
-                </td>
+                ${otpDigits}
             </tr>
         </table>
 
-        ${createFallbackLink(verificationUrl)}
-
-        <p>
-            If you did not apply to join the Unwind
-            Expert Network or were not expecting
-            this invitation, do not use the verification
-            code or proceed with account setup.
+        <p style="
+            text-align:center;
+            color:${BRAND.MUTED};
+            font-size:13px;
+            margin:12px 0 0;
+        ">
+            Valid for ${expiry} minutes.
         </p>
+
+        ${createButton(
+            "Verify & create password",
+            verificationUrl
+        )}
+
+        <p style="
+            color:${BRAND.MUTED};
+            font-size:13px;
+            text-align:center;
+        ">
+            Enter your verification code and create
+            your password directly on Unwind.
+            Your username will already be filled in.
+        </p>
+
+        ${createSecurityNotice(
+            "Never share your OTP or password. " +
+            "If you did not request this verification, " +
+            "do not proceed with account activation."
+        )}
+
+        <p style="
+            color:${BRAND.MUTED};
+            font-size:13px;
+        ">
+            Your professional profile remains private
+            until it receives separate administrator
+            approval for public listing.
+        </p>
+
+        ${createFallbackLink(verificationUrl)}
 
         <p style="margin-top:28px;">
             Regards,<br>
@@ -616,57 +674,34 @@ export const createExpertInvitationEmail = ({
         </p>
     `;
 
-    const htmlContent = createBaseEmail({
-        title: subject,
-        preheader:
-            "Your application is approved. Begin your expert account setup.",
-        content
-    });
-
-    const textContent = [
-        `Hi ${plainName},`,
-        "",
-        "Your Unwind Expert application has been approved.",
-        "",
-        "Your application has successfully completed",
-        "our professional verification and review process.",
-        "",
-        "Your expert account access has been authorized.",
-        "",
-        `Your verification code: ${otp}`,
-        `Valid for ${expiry} minutes.`,
-        "",
-        `Verify invitation: ${verificationUrl}`,
-        "",
-        "Never share your verification code with anyone.",
-        "",
-        "Your onboarding journey:",
-        "1. Verify your invitation.",
-        "2. Receive your Expert User ID.",
-        "3. Create your expert account password.",
-        "4. Sign in and configure your account security.",
-        "5. Review and complete your professional profile.",
-        "6. Submit your profile for publication review.",
-        "",
-        "IMPORTANT:",
-        "Application approval and account activation",
-        "do not automatically publish your profile.",
-        "",
-        "Your professional profile requires separate",
-        "administrator approval before becoming publicly",
-        "visible on Unwind's Book a Session platform.",
-        "",
-        "If you did not apply or were not expecting",
-        "this invitation, do not proceed with account setup.",
-        "",
-        "Regards,",
-        "The Unwind Team"
-    ].join("\n");
-
     return {
         subject,
-        htmlContent,
-        textContent
+
+        htmlContent: createBaseEmail({
+            title: subject,
+            preheader:
+                "Verify your email and activate your expert account.",
+            content
+        }),
+
+        textContent: [
+            `Hi ${plainName},`,
+            "",
+            "Your expert participation is confirmed.",
+            "",
+            `Expert username: ${expertUsername}`,
+            `Verification code: ${otp}`,
+            `Valid for ${expiry} minutes.`,
+            "",
+            `Verify and create password: ${verificationUrl}`,
+            "",
+            "Never share your OTP or password.",
+            "",
+            "Your professional profile requires separate",
+            "approval before public listing.",
+            "",
+            "The Unwind Team"
+        ].join("\n")
     };
 };
 

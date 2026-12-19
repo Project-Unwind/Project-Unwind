@@ -168,7 +168,7 @@ export async function copyRevisionQualifications({
 
 
 // ============================================
-// COPY CLEAN DOCUMENT REFERENCES
+// COPY AVAILABLE PRIVATE DOCUMENT REFERENCES
 // ============================================
 
 export async function copyRevisionDocuments({
@@ -185,9 +185,8 @@ export async function copyRevisionDocuments({
                 qualification_id
             FROM public.booking_expert_application_documents
           WHERE revision_id = $1
-  AND scan_status = 'clean'
-  AND scanned_at IS NOT NULL
-  AND storage_delivery_type = 'authenticated'
+  AND scan_status IN ('pending', 'clean')
+AND storage_delivery_type = 'authenticated'
         `,
         [sourceRevisionId]
     );
@@ -246,9 +245,8 @@ export async function copyRevisionDocuments({
                 FROM public.booking_expert_application_documents
                 WHERE document_id = $1
   AND revision_id = $4
-  AND scan_status = 'clean'
-  AND scanned_at IS NOT NULL
-  AND storage_delivery_type = 'authenticated'
+  AND scan_status IN ('pending', 'clean')
+AND storage_delivery_type = 'authenticated'
             `,
             [
                 document.document_id,

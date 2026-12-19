@@ -66,8 +66,9 @@ export const lockExpertAuthIdentity = async (
             user_id,
             expert_username,
             expert_password_hash,
-            onboarding_status,
-            verified_email_version,
+           onboarding_status,
+restriction_type,
+verified_email_version,
             display_name,
             is_listed
         FROM booking_experts
@@ -84,11 +85,12 @@ export const lockExpertAuthIdentity = async (
  const userResult = await db.query(
     `
     SELECT
-        user_id,
-        email,
-        account_status,
-        email_verified,
-        email_identity_version
+       user_id,
+email,
+role,
+account_status,
+email_verified,
+email_identity_version
     FROM users
     WHERE user_id = $1
     FOR UPDATE
@@ -103,6 +105,7 @@ return {
     ...expert,
     email: user.email,
     user_account_status: user.account_status,
+user_role: user.role,
     email_verified: user.email_verified,
     email_identity_version: user.email_identity_version
 };
@@ -516,7 +519,7 @@ export const findAuthenticatedExpertSession = async (
 
           AND u.account_status = 'active'
 AND u.email_verified = TRUE
-AND u.role = 'user'
+AND u.role IN ('user', 'admin')
 
           AND e.verified_email_version =
               u.email_identity_version
@@ -570,7 +573,7 @@ export const findActiveExpertSessions = async (
           AND e.onboarding_status = 'active'
         AND u.account_status = 'active'
 AND u.email_verified = TRUE
-AND u.role = 'user'
+AND u.role IN ('user', 'admin')
 
           AND e.verified_email_version =
               u.email_identity_version
@@ -610,4 +613,36 @@ export const updateExpertPassword = async (
     );
 
     return rowCount === 1;
+};
+
+// ============================================
+// UPDATE EXPERT USERNAME
+// ============================================
+
+export const updateExpertUsername = async (
+    expertId,
+    username,
+    db
+) => {
+    if (!db || db === pool) {
+        throw new Error(
+            "Username update requires a transaction client"
+        );
+    }
+
+    const { rows } = await db.query(
+        `
+        UPDATE booking_experts
+        SET
+            expert_username = $2,
+            updated_at = clock_timestamp()
+        WHERE expert_id = $1
+          AND onboarding_status = 'active'
+
+        RETURNING expert_id, expert_username
+        `,
+        [expertId, username]
+    );
+
+    return rows[0] || null;
 };

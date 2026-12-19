@@ -35,8 +35,14 @@ export const EXPERT_SECURITY_EVENTS = Object.freeze({
     PASSKEY_REVOKED:
         "passkey_revoked",
 
-    PASSKEY_COUNTER_ANOMALY:
-        "passkey_counter_anomaly"
+   PASSKEY_COUNTER_ANOMALY:
+    "passkey_counter_anomaly",
+
+USERNAME_CHANGED:
+    "username_changed",
+
+PASSWORD_CHANGED:
+    "password_changed"
 });
 
 const allowedEvents = new Set(

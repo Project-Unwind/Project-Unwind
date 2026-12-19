@@ -4,7 +4,9 @@ import express
 import {
   authenticate
 } from "../../middleware/authenticate.js";
-
+import {
+    createExpertModerationProposalController
+} from "../../controllers/admin/adminModerationDecision.controller.js";
 import {
   requireAdmin
 } from "../../middleware/admin/requireAdmin.js";
@@ -172,5 +174,25 @@ router.post(
   rejectModerationProposalController
 );
 
+router.post(
+    "/experts/:expertId/proposals",
+    adminActionLimiter,
+
+    (req, res, next) => {
+        if (
+            !process.env.FRONTEND_URL ||
+            req.get("origin") !== process.env.FRONTEND_URL
+        ) {
+            return res.status(403).json({
+                success: false,
+                message: "Invalid request origin"
+            });
+        }
+
+        next();
+    },
+
+    createExpertModerationProposalController
+);
 
 export default router;

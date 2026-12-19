@@ -3,6 +3,13 @@ import {
     setupExpertPassword
 } from "../../services/booking/onboarding.service.js";
 
+import {
+    processScheduledExpertOnboarding
+} from "../../services/booking/onboarding.service.js";
+import {
+    confirmExpertParticipation
+} from "../../services/booking/expertOnboardingWorkflow.service.js";
+
 
 // ============================================
 // VERIFY EXPERT INVITATION OTP
@@ -14,28 +21,45 @@ export async function verifyInvitationOTP(
     next
 ) {
     try {
+
         const {
             invitationId,
             otp
         } = req.body;
 
-        const result = await verifyExpertInvitation({
-            invitationId,
-            otp
-        });
+        const result =
+            await verifyExpertInvitation({
+                invitationId,
+                otp
+            });
+
+        res.setHeader(
+            "Cache-Control",
+            "no-store"
+        );
 
         return res.status(200).json({
             success: true,
 
-            message: result.emailSent
-                ? "Invitation verified successfully. Check your email to complete your expert account setup."
-                : "Invitation verified successfully, but the password setup email could not be delivered. Please contact the administrator.",
+            message:
+                "Email verified. Create your expert password.",
 
             data: {
                 verified: result.verified,
+
                 onboardingStatus:
                     result.onboardingStatus,
-                emailSent: result.emailSent
+
+                expertUsername:
+                    result.expertUsername,
+
+                setupToken:
+                    result.setupToken,
+
+                expiresAt:
+                    result.expiresAt,
+
+                passwordSetupRequired: true
             }
         });
 
@@ -83,6 +107,67 @@ export async function completeExpertPasswordSetup(
                     result.onboardingStatus,
                 isListed:
                     result.isListed
+            }
+        });
+
+    } catch (error) {
+        next(error);
+    }
+}
+export async function confirmParticipation(
+    req,
+    res,
+    next
+) {
+    try {
+
+        const result =
+            await confirmExpertParticipation(
+                req.body.token
+            );
+
+        let delivery = null;
+
+        try {
+
+            delivery =
+                await processScheduledExpertOnboarding(
+                    result.workflowId
+                );
+
+        } catch {
+
+            console.error(
+                "[BOOKING] Immediate onboarding processing pending",
+                {
+                    workflowId: result.workflowId
+                }
+            );
+        }
+
+        return res.status(200).json({
+            success: true,
+
+            message: delivery?.emailSent
+                ? "Participation confirmed. Check your email for your username and OTP."
+                : "Participation confirmed. Check your email or request a new verification code if necessary.",
+
+            data: {
+                ...result,
+
+                status: delivery
+                    ? "invitation_issued"
+                    : result.status,
+
+                invitationId:
+                    delivery?.invitationId ?? null,
+
+                emailSent:
+                    delivery?.emailSent ?? false,
+
+                emailDeliveryStatus:
+                    delivery?.emailDeliveryStatus ??
+                    "unknown"
             }
         });
 

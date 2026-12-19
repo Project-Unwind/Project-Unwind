@@ -7,10 +7,13 @@ import {
     createVirtualAuthenticator
 } from "../helpers/virtualAuthenticator.js";
 
-dotenv.config();
+dotenv.config({
+    path: ".env.test",
+    override: true
+});
 
 const EXPECTED_DB_HOST =
-    "ep-lucky-fire-aod5nz60-pooler.c-2.ap-southeast-1.aws.neon.tech";
+    process.env.TEST_DATABASE_HOST;
 
 
 test(
@@ -28,10 +31,8 @@ test(
         // DATABASE SAFETY
         // ====================================
 
-        assert.notEqual(
-            process.env.NODE_ENV,
-            "production"
-        );
+     assert.equal(process.env.NODE_ENV, "test");
+assert.ok(EXPECTED_DB_HOST);
 
         assert.equal(
             new URL(process.env.DATABASE_URL).hostname,
@@ -48,15 +49,24 @@ test(
         // IMPORT SERVICES
         // ====================================
 
-        const { default: pool } =
-            await import(
-                "../../src/config/database.js"
-            );
+       const { default: pool } =
+    await import(
+        "../../src/config/database.js"
+    );
 
-        const { createPasswordHash } =
-            await import(
-                "../../src/services/password.service.js"
-            );
+const {
+    assertM5TestEnvironment,
+    createActiveExpertFixture
+} = await import(
+    "../helpers/m5ExpertFixture.js"
+);
+
+assertM5TestEnvironment();
+
+const { createPasswordHash } =
+    await import(
+        "../../src/services/password.service.js"
+    );
 
         const {
             loginExpert,
@@ -124,133 +134,63 @@ test(
         // AUTOMATIC CLEANUP
         // ====================================
 
-        t.after(async () => {
-
-            try {
-
-                if (createdUserIds.length) {
-
-                    await pool.query(
-                        `
-                        DELETE FROM booking_expert_auth_sessions
-                        WHERE expert_id IN (
-                            SELECT expert_id
-                            FROM booking_experts
-                            WHERE user_id = ANY($1::uuid[])
-                        )
-                        `,
-                        [createdUserIds]
-                    );
-
-                    await pool.query(
-                        `
-                        DELETE FROM booking_experts
-                        WHERE user_id = ANY($1::uuid[])
-                        `,
-                        [createdUserIds]
-                    );
-
-                    const result = await pool.query(
-                        `
-                        DELETE FROM users
-                        WHERE user_id = ANY($1::uuid[])
-                          AND email LIKE '%@example.invalid'
-                        `,
-                        [createdUserIds]
-                    );
-
-                    assert.equal(
-                        result.rowCount,
-                        createdUserIds.length
-                    );
-
-                    console.log(
-                        `[CLEANUP] ${result.rowCount} synthetic users removed`
-                    );
-                }
-
-            } finally {
-                await pool.end();
-            }
-        });
+      t.after(async () => {
+    try {
+        console.log(
+            `[CLEANUP] ${createdUserIds.length} synthetic users retained in disposable test database`
+        );
+    } finally {
+        await pool.end();
+    }
+});
 
 
         // ====================================
         // SYNTHETIC EXPERT FIXTURE
         // ====================================
 
-        const createExpert = async (label) => {
+      const createExpert = async (label) => {
 
-            const username =
-                `m4_${label}_${runId}`;
+    const username =
+        `m4_${label}_${runId}`;
 
-            const passwordHash =
-                await createPasswordHash(password);
+    const passwordHash =
+        await createPasswordHash(password);
 
-            const { rows: users } =
-                await pool.query(
-                    `
-                    INSERT INTO users (
-                        email,
-                        username,
-                        password_hash,
-                        role,
-                        account_status,
-                        email_verified
-                    )
-                    VALUES (
-                        $1, $2, $3,
-                        'user', 'active', TRUE
-                    )
-                    RETURNING
-                        user_id,
-                        email_identity_version
-                    `,
-                    [
-                        `${username}@example.invalid`,
-                        username,
-                        passwordHash
-                    ]
-                );
+    const { rows } = await pool.query(
+        `
+        INSERT INTO users (
+            email,
+            username,
+            password_hash,
+            role,
+            account_status,
+            email_verified
+        )
+        VALUES (
+            $1, $2, $3,
+            'user', 'active', TRUE
+        )
+        RETURNING user_id
+        `,
+        [
+            `${username}@example.invalid`,
+            username,
+            passwordHash
+        ]
+    );
 
-            const user = users[0];
+    const user = rows[0];
 
-            createdUserIds.push(user.user_id);
+    createdUserIds.push(user.user_id);
 
-            const { rows: experts } =
-                await pool.query(
-                    `
-                    INSERT INTO booking_experts (
-                        user_id,
-                        expert_username,
-                        expert_password_hash,
-                        onboarding_status,
-                        display_name,
-                        verified_email_version,
-                        is_listed
-                    )
-                    VALUES (
-                        $1, $2, $3,
-                        'active', $4, $5, FALSE
-                    )
-                    RETURNING expert_id
-                    `,
-                    [
-                        user.user_id,
-                        username,
-                        passwordHash,
-                        `Synthetic ${label}`,
-                        user.email_identity_version
-                    ]
-                );
-
-            return {
-                expertId: experts[0].expert_id,
-                userId: user.user_id,
-                username
-            };
-        };
-
+    return await createActiveExpertFixture({
+        userId: user.user_id,
+        username,
+        passwordHash,
+        displayName: `Synthetic ${label}`
+    });
+};
 
         const expert =
             await createExpert("primary");

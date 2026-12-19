@@ -234,11 +234,10 @@ async function listOwnedEvidence(
 
                 WHERE d.revision_id = e.revision_id
                   AND d.${entity.id} = e.${entity.id}
-                  AND d.scan_status = 'clean'
-                  AND d.scanned_at IS NOT NULL
-                  AND d.delivery_type = 'authenticated'
+                 AND d.scan_status IN ('pending', 'clean')
+AND d.storage_delivery_type = 'authenticated'
 
-            ) AS clean_document_count
+) AS available_document_count
 
         FROM ${entity.table} e
 
@@ -785,7 +784,7 @@ export async function getProfileProfessionalEvidence(
             qualifications
                 .filter(
                     item =>
-                        item.clean_document_count === 0
+                        item.available_document_count === 0
                 )
                 .map(
                     item => item.qualification_id
@@ -795,7 +794,7 @@ export async function getProfileProfessionalEvidence(
             credentials
                 .filter(
                     item =>
-                        item.clean_document_count === 0
+                        item.available_document_count === 0
                 )
                 .map(
                     item => item.credential_id

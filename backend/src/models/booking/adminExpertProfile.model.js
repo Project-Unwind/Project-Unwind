@@ -542,13 +542,11 @@ export async function getAdminProfileEvidence(
 
                   AND d.revision_id = q.revision_id
 
-                  AND d.scan_status = 'clean'
+                 AND d.scan_status IN ('pending', 'clean')
 
-                  AND d.scanned_at IS NOT NULL
+AND d.storage_delivery_type = 'authenticated'
 
-                  AND d.storage_delivery_type = 'authenticated'
-
-            ) AS clean_document_count
+            ) AS available_document_count
 
         FROM public.booking_expert_qualifications q
 
@@ -577,13 +575,11 @@ export async function getAdminProfileEvidence(
 
                   AND d.revision_id = c.revision_id
 
-                  AND d.scan_status = 'clean'
+                AND d.scan_status IN ('pending', 'clean')
 
-                  AND d.scanned_at IS NOT NULL
+AND d.storage_delivery_type = 'authenticated'
 
-                  AND d.storage_delivery_type = 'authenticated'
-
-            ) AS clean_document_count
+            ) AS available_document_count
 
         FROM public.booking_expert_credentials c
 
@@ -635,13 +631,11 @@ export async function getAdminProfileEvidence(
 
                 WHERE revision_id = $1
 
-                  AND scan_status = 'clean'
+                 AND scan_status IN ('pending', 'clean')
 
-                  AND scanned_at IS NOT NULL
+AND storage_delivery_type = 'authenticated'
 
-                  AND storage_delivery_type = 'authenticated'
-
-            ) AS clean_document_count,
+            ) AS available_document_count,
 
             (
                 SELECT COUNT(*)::INTEGER
@@ -650,15 +644,13 @@ export async function getAdminProfileEvidence(
 
                 WHERE revision_id = $1
 
-               AND (
+AND (
+    scan_status NOT IN ('pending', 'clean')
 
-    scan_status IS DISTINCT FROM 'clean'
-
-    OR scanned_at IS NULL
+    OR scan_status IS NULL
 
     OR storage_delivery_type
         IS DISTINCT FROM 'authenticated'
-
 )
 
             ) AS unsafe_document_count,
@@ -1648,11 +1640,9 @@ export async function findAdminProfileDocument({
 
           AND r.submitted_at IS NOT NULL
 
-          AND d.scan_status = 'clean'
+         AND d.scan_status IN ('pending', 'clean')
 
-          AND d.scanned_at IS NOT NULL
-
-          AND d.storage_delivery_type = 'authenticated'
+AND d.storage_delivery_type = 'authenticated'
         `,
 
         [

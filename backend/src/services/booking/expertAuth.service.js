@@ -108,7 +108,9 @@ export const isExpertAuthEligible = (expert) => {
     return Boolean(
         expert &&
         expert.onboarding_status === "active" &&
+        expert.restriction_type == null &&
         expert.user_account_status === "active" &&
+        ["user", "admin"].includes(expert.user_role) &&
         expert.email_verified === true &&
         expert.expert_username &&
         expert.expert_password_hash &&

@@ -31,22 +31,42 @@ const otpSchema = z
 
 const passwordSchema = z
     .string()
-    .min(12, "Password must contain at least 12 characters")
-    .max(72, "Password is too long")
+    .min(
+        12,
+        "Password must contain at least 12 characters"
+    )
+    .max(
+        72,
+        "Password is too long"
+    )
+    .regex(
+        /[A-Z]/,
+        "Include at least one uppercase letter"
+    )
+    .regex(
+        /[a-z]/,
+        "Include at least one lowercase letter"
+    )
+    .regex(
+        /[0-9]/,
+        "Include at least one number"
+    )
+    .regex(
+        /[^A-Za-z0-9\s]/,
+        "Include at least one special character"
+    )
     .superRefine((password, ctx) => {
-        const byteLength = Buffer.byteLength(password, "utf8");
 
-        if (byteLength > 72) {
+        if (
+            Buffer.byteLength(
+                password,
+                "utf8"
+            ) > 72
+        ) {
             ctx.addIssue({
                 code: "custom",
-                message: "Password cannot exceed 72 UTF-8 bytes"
-            });
-        }
-
-        if (password.trim().length === 0) {
-            ctx.addIssue({
-                code: "custom",
-                message: "Password cannot contain only whitespace"
+                message:
+                    "Password cannot exceed 72 UTF-8 bytes"
             });
         }
     });
@@ -198,5 +218,16 @@ export const invitationHistoryQuerySchema = z
                 .transform(Number)
                 .pipe(z.number().int().min(0).max(1000000))
         )
+    })
+    .strict();
+
+    export const confirmExpertParticipationSchema = z
+    .object({
+        token: z
+            .string()
+            .regex(
+                /^[A-Za-z0-9_-]{43}$/,
+                "Invalid confirmation token"
+            )
     })
     .strict();

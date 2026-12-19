@@ -4,7 +4,19 @@ import rateLimit from "express-rate-limit";
 import {
     validate
 } from "../../middleware/validate.js";
+import {
+    expertUsernameAvailabilitySchema,
+    expertCredentialVerificationSchema,
+    expertChangeUsernameSchema,
+    expertChangePasswordSchema
+} from "../../validators/booking/expertAuth.validator.js";
 
+import {
+    expertUsernameAvailability,
+    expertCredentialVerificationOptions,
+    expertChangeUsername,
+    expertChangePassword
+} from "../../controllers/booking/expertAuth.controller.js";
 import {
     authenticateExpert
 } from "../../middleware/booking/authenticateExpert.js";
@@ -415,4 +427,64 @@ router.delete(
 
     expertRevokePasskey
 );
+
+
+// ============================================
+// EXPERT CREDENTIAL MANAGEMENT
+// ============================================
+
+router.get(
+    "/username/availability",
+
+    passkeyManagementLimiter,
+
+    validate({
+        query: expertUsernameAvailabilitySchema
+    }),
+
+    expertUsernameAvailability
+);
+
+router.post(
+    "/credentials/verification/options",
+
+    passkeyPasswordIpLimiter,
+
+    passkeyPasswordExpertLimiter,
+
+    validate({
+        body: expertCredentialVerificationSchema
+    }),
+
+    expertCredentialVerificationOptions
+);
+
+router.patch(
+    "/credentials/username",
+
+    passkeyPasswordIpLimiter,
+
+    passkeyPasswordExpertLimiter,
+
+    validate({
+        body: expertChangeUsernameSchema
+    }),
+
+    expertChangeUsername
+);
+
+router.patch(
+    "/credentials/password",
+
+    passkeyPasswordIpLimiter,
+
+    passkeyPasswordExpertLimiter,
+
+    validate({
+        body: expertChangePasswordSchema
+    }),
+
+    expertChangePassword
+);
+
 export default router;

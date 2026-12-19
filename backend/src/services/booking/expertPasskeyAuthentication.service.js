@@ -61,7 +61,7 @@ const invalidAuthentication = () =>
 // VALIDATE CREDENTIAL ID
 // ============================================
 
-const isValidCredentialId = (value) => {
+export const isValidCredentialId = (value) => {
 
     return (
         typeof value === "string" &&
@@ -81,7 +81,7 @@ const isValidCredentialId = (value) => {
 // EXTRACT AUTHENTICATION CHALLENGE
 // ============================================
 
-const extractChallenge = (response) => {
+export const extractChallenge = (response) => {
 
     try {
 
@@ -132,7 +132,7 @@ const extractChallenge = (response) => {
 // VALIDATE OPTIONAL USER HANDLE
 // ============================================
 
-const isValidUserHandle = (
+export const isValidUserHandle = (
     response,
     expertId
 ) => {

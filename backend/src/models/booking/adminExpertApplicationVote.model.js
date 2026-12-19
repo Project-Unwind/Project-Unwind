@@ -417,18 +417,18 @@ export async function applyFinalApplicationDecision({
         `
         UPDATE public.booking_expert_applications
         SET
-            status = $2,
+            status = $2::varchar,
 
             reviewed_at = clock_timestamp(),
 
             approved_at = CASE
-                WHEN $2 = 'approved'
+                WHEN $2::varchar = 'approved'
                 THEN clock_timestamp()
                 ELSE approved_at
             END,
 
             rejected_at = CASE
-                WHEN $2 = 'rejected'
+                WHEN $2::varchar = 'rejected'
                 THEN clock_timestamp()
                 ELSE rejected_at
             END

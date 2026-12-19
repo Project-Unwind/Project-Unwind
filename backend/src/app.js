@@ -141,6 +141,10 @@ import publicExpertProfileRoutes
 
 import expertDeletionRoutes
     from "./routes/booking/expertDeletion.routes.js";
+
+    import expertLifecycleRoutes
+    from "./routes/booking/expertLifecycle.routes.js";
+
 // =====================================================
 // Monitoring Middleware
 // =====================================================
@@ -768,7 +772,7 @@ app.use(
 // Enable after M5.K security integration and testing.
 // =====================================================
 
-/*
+
 app.use(
     "/api/booking/expert/deletion",
     ...monitoredRouter(
@@ -776,7 +780,7 @@ app.use(
         expertDeletionRoutes
     )
 );
-*/
+
 
 
 // =====================================================
@@ -802,6 +806,11 @@ app.use(
         "/api/booking/expert",
         expertOnboardingRoutes
     )
+);
+
+app.use(
+    "/api/booking/expert/membership",
+    expertLifecycleRoutes
 );
 /*
 |--------------------------------------------------------------------------

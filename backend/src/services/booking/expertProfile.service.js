@@ -11,7 +11,9 @@ import {
 import {
     assertExpertProvisioningAuthorization
 } from "./expertProvisioning.service.js";
-
+import {
+    listProfileDocumentsForExpert
+} from "../../models/booking/expertDocument.model.js";
 import {
     EXPERT_PROFILE_LIMITS,
     expertProfileInformationBodySchema,
@@ -499,6 +501,13 @@ async function buildProfileResponse(
             db
         );
 
+        const documents =
+    await listProfileDocumentsForExpert(
+        revision.revision_id,
+        expertId,
+        db
+    );
+
     const review =
         await findLatestProfileReview(
             context,
@@ -533,9 +542,11 @@ async function buildProfileResponse(
 
         qualifications,
 
-        credentials,
+credentials,
 
-        review,
+documents,
+
+review,
 
         evidenceSummary,
 
@@ -1576,20 +1587,13 @@ if (
     // ========================================
     // DOCUMENT SECURITY
     // ========================================
-
-    if (
-        summary.unsafe_document_count > 0 ||
-        summary.clean_document_count !==
-        summary.document_count
-    ) {
-
-        addIssue(
-            "DOCUMENT_SECURITY_CHECK_INCOMPLETE",
-            "All supporting documents must pass security checks before submission",
-            "documents"
-        );
-
-    }
+if (summary.unsafe_document_count > 0) {
+    addIssue(
+        "DOCUMENT_REPLACEMENT_REQUIRED",
+        "Remove or replace unavailable supporting documents",
+        "documents"
+    );
+}
 
 
     // ========================================

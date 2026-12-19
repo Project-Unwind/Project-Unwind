@@ -14,7 +14,12 @@ import {
     authorizeActiveProfileExpert,
     authorizeEditableProfile
 } from "./expertProfile.service.js";
-
+import {
+    MAX_APPLICATION_DOCUMENTS,
+    APPLICATION_DOCUMENT_SLOTS,
+    QUALIFICATION_EVIDENCE_TYPES,
+    getApplicationDocumentSlot
+} from "../../config/booking/expertApplicationPolicy.js";
 import {
     EXPERT_PROFILE_LIMITS,
     expertProfileDocumentBodySchema
@@ -143,8 +148,45 @@ export async function uploadApplicationDraftDocument({
     file,
     input
 }) {
-    const data =
-        applicationDocumentUploadSchema.parse(input);
+   const data =
+    applicationDocumentUploadSchema.parse(input);
+
+const slot = getApplicationDocumentSlot(
+    data.documentType
+);
+
+if (!slot) {
+    throw new AppError(
+        "Unsupported document category",
+        400
+    );
+}
+
+const requiresQualification = [
+    "academic",
+    "registration",
+    "additional"
+].includes(slot);
+
+if (
+    requiresQualification &&
+    !data.qualificationId
+) {
+    throw new AppError(
+        "Link this document to its corresponding qualification",
+        400
+    );
+}
+
+if (
+    slot === "identity" &&
+    data.qualificationId
+) {
+    throw new AppError(
+        "Identity proof cannot be linked to a qualification",
+        400
+    );
+}
 
     return storeDraftDocument({
         file,
@@ -161,44 +203,80 @@ export async function uploadApplicationDraftDocument({
                     db
                 );
 
-            const { rows } = await db.query(
-                `
-                    SELECT COUNT(*)::integer AS total
-                    FROM public.booking_expert_application_documents
-                    WHERE revision_id = $1
-                `,
-                [revisionId]
+           const { rows } = await db.query(
+    `
+        SELECT
+            COUNT(*)::integer AS total,
+
+            COUNT(*) FILTER (
+                WHERE document_type::text = ANY($2::text[])
+            )::integer AS slot_total
+
+        FROM public.booking_expert_application_documents
+
+        WHERE revision_id = $1
+    `,
+    [
+        revisionId,
+        APPLICATION_DOCUMENT_SLOTS[slot]
+    ]
+);
+
+if (rows[0].total >= MAX_APPLICATION_DOCUMENTS) {
+    throw new AppError(
+        "A maximum of five documents is allowed",
+        409
+    );
+}
+
+if (rows[0].slot_total > 0) {
+    throw new AppError(
+        "Remove the existing document in this category before uploading another",
+        409
+    );
+}
+
+if (data.qualificationId) {
+
+    const qualification = await db.query(
+        `
+            SELECT
+                qualification_id,
+                qualification_type
+
+            FROM public.booking_expert_application_qualifications
+
+            WHERE revision_id = $1
+              AND qualification_id = $2
+        `,
+        [
+            revisionId,
+            data.qualificationId
+        ]
+    );
+
+    if (!qualification.rows.length) {
+        throw new AppError(
+            "Qualification not found",
+            404
+        );
+    }
+
+    if (requiresQualification) {
+
+        const allowedTypes =
+            QUALIFICATION_EVIDENCE_TYPES[
+                qualification.rows[0].qualification_type
+            ] || [];
+
+        if (!allowedTypes.includes(data.documentType)) {
+            throw new AppError(
+                "Document type does not match the selected qualification",
+                400
             );
-
-            if (rows[0].total >= 30) {
-                throw new AppError(
-                    "Maximum document limit reached",
-                    409
-                );
-            }
-
-            if (data.qualificationId) {
-                const qualification =
-                    await db.query(
-                        `
-                            SELECT qualification_id
-                            FROM public.booking_expert_application_qualifications
-                            WHERE revision_id = $1
-                              AND qualification_id = $2
-                        `,
-                        [
-                            revisionId,
-                            data.qualificationId
-                        ]
-                    );
-
-                if (!qualification.rows.length) {
-                    throw new AppError(
-                        "Qualification not found",
-                        404
-                    );
-                }
-            }
+        }
+    }
+}
 
             return draft;
         },
@@ -513,18 +591,17 @@ async function authorizeProfileDocument({
 
     }
 
-    if (
-        document.scan_status !== "clean" ||
-        !document.scanned_at ||
-        document.storage_delivery_type !== "authenticated"
-    ) {
-
-        throw new AppError(
-            "Document is unavailable until security checks are completed",
-            409
-        );
-
-    }
+if (
+    !["pending", "clean"].includes(
+        document.scan_status
+    ) ||
+    document.storage_delivery_type !== "authenticated"
+) {
+    throw new AppError(
+        "This document is unavailable",
+        409
+    );
+}
 
     return document;
 

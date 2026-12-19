@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import pool from "../../src/config/database.js";
-
+import {
+    provisionApprovedExpert
+} from "../../src/services/booking/expertProvisioning.service.js";
 export function assertM5TestEnvironment() {
     if (
         process.env.NODE_ENV !== "test" ||
@@ -147,7 +149,7 @@ export async function createApprovedExpertGrant({
                 $1, 1, $2, $3,
                 'wellness_coach',
                 'Test Wellness Coach',
-                $4, $5, TRUE, '1.0', NOW()
+                $4, $5, TRUE, '2.0', NOW()
             )
             RETURNING revision_id
             `,
@@ -346,6 +348,358 @@ export async function createApprovedExpertGrant({
             revisionId,
             roundId,
             grantId: grants[0].grant_id
+        };
+
+    } catch (error) {
+        await db.query("ROLLBACK");
+        throw error;
+
+    } finally {
+        db.release();
+    }
+}
+
+export async function createActiveExpertFixture({
+    userId,
+    username,
+    passwordHash,
+    displayName = "Synthetic Test Expert",
+    specialization = "Mental Wellness"
+}) {
+    assertM5TestEnvironment();
+
+    const grant = await createApprovedExpertGrant({
+        userId,
+        displayName,
+        specialization
+    });
+
+    const db = await pool.connect();
+
+    try {
+        await db.query("BEGIN");
+
+        const { rows: admins } = await db.query(`
+            SELECT user_id
+            FROM users
+            WHERE role = 'admin'
+              AND account_status = 'active'
+              AND email_verified = TRUE
+              AND email LIKE '%@example.invalid'
+            ORDER BY user_id
+            LIMIT 1
+        `);
+
+        if (!admins.length) {
+            throw new Error(
+                "No synthetic administrator available"
+            );
+        }
+
+        const adminUserId = admins[0].user_id;
+
+        const adminSessionId =
+            await createTestAdminSession(
+                adminUserId,
+                db
+            );
+
+        const { expert, user, profile } =
+            await provisionApprovedExpert({
+                grantId: grant.grantId,
+                adminUserId,
+                adminSessionId
+            }, db);
+
+        if (!profile?.profileId) {
+            throw new Error(
+                "Expert profile initialization failed"
+            );
+        }
+
+        const { rowCount: verifiedCount } =
+            await db.query(`
+                UPDATE booking_experts
+                SET onboarding_status = 'otp_verified',
+                    verified_email_version = $2
+                WHERE expert_id = $1
+                  AND onboarding_status = 'invited'
+            `, [
+                expert.expert_id,
+                user.email_identity_version
+            ]);
+
+        if (verifiedCount !== 1) {
+            throw new Error(
+                "Synthetic OTP verification failed"
+            );
+        }
+
+        const { rows } = await db.query(`
+            UPDATE booking_experts
+            SET onboarding_status = 'active',
+                expert_username = $2,
+                expert_password_hash = $3,
+                is_listed = FALSE
+            WHERE expert_id = $1
+              AND onboarding_status = 'otp_verified'
+            RETURNING expert_id, user_id, expert_username
+        `, [
+            expert.expert_id,
+            username,
+            passwordHash
+        ]);
+
+        if (rows.length !== 1) {
+            throw new Error(
+                "Synthetic expert activation failed"
+            );
+        }
+
+        await db.query(
+            "SET CONSTRAINTS ALL IMMEDIATE"
+        );
+
+        await db.query("COMMIT");
+
+        return {
+            expertId: rows[0].expert_id,
+            userId: rows[0].user_id,
+            username: rows[0].expert_username,
+            applicationId: grant.applicationId,
+            profileId: profile.profileId
+        };
+
+    } catch (error) {
+        await db.query("ROLLBACK");
+        throw error;
+
+    } finally {
+        db.release();
+    }
+}
+
+// ============================================
+// SUBMITTED APPLICATION FOR REAL VOTING TESTS
+// ============================================
+
+export async function createSubmittedApplicationFixture({
+    userId,
+    displayName = "Synthetic Voting Expert"
+}) {
+    assertM5TestEnvironment();
+
+    const db = await pool.connect();
+
+    try {
+        await db.query("BEGIN");
+
+        const { rows: users } = await db.query(`
+            SELECT
+                user_id,
+                email,
+                email_identity_version,
+                role,
+                account_status,
+                email_verified
+            FROM users
+            WHERE user_id = $1
+            FOR UPDATE
+        `, [userId]);
+
+        const user = users[0];
+
+        if (
+            !user ||
+            user.role !== "user" ||
+            user.account_status !== "active" ||
+            !user.email_verified ||
+            !user.email.endsWith("@example.invalid")
+        ) {
+            throw new Error("Ineligible synthetic applicant");
+        }
+
+        const { rows: applications } = await db.query(`
+            INSERT INTO booking_expert_applications (
+                user_id,
+                status
+            )
+            VALUES ($1, 'draft')
+            RETURNING application_id
+        `, [userId]);
+
+        const applicationId =
+            applications[0].application_id;
+
+        const { rows: revisions } = await db.query(`
+            INSERT INTO booking_expert_application_revisions (
+                application_id,
+                revision_number,
+                full_name,
+                contact_email,
+                contact_phone,
+                professional_category,
+                professional_title,
+                specialization,
+                years_of_experience,
+                professional_summary,
+                motivation,
+                country,
+                state,
+                city,
+                languages,
+                email_identity_version,
+                declaration_accepted,
+                declaration_version,
+                declaration_accepted_at
+            )
+            VALUES (
+                $1, 1, $2, $3,
+                '+919000000000',
+                'wellness_coach',
+                'Synthetic Wellness Coach',
+                'Mental Wellness',
+                5,
+                'Synthetic professional summary for integration testing.',
+                'Synthetic motivation for expert application testing.',
+                'India',
+                'Maharashtra',
+                'Mumbai',
+                '["English"]'::jsonb,
+                $4,
+                TRUE,
+                '2.0',
+                clock_timestamp()
+            )
+            RETURNING revision_id
+        `, [
+            applicationId,
+            displayName,
+            user.email,
+            user.email_identity_version
+        ]);
+
+        const revisionId =
+            revisions[0].revision_id;
+
+        // Synthetic qualification.
+
+        const { rows: qualifications } = await db.query(`
+            INSERT INTO booking_expert_application_qualifications (
+                revision_id,
+                qualification_type,
+                qualification_name,
+                institution_name,
+                completion_year
+            )
+            VALUES (
+                $1,
+                'certification',
+                'Synthetic Wellness Certification',
+                'Synthetic Test Institution',
+                2020
+            )
+            RETURNING qualification_id
+        `, [revisionId]);
+
+        const qualificationId =
+            qualifications[0].qualification_id;
+
+        // Synthetic document metadata.
+        // No external storage or real documents are used.
+
+        const documents = [
+            {
+                type: "identity_proof",
+                qualificationId: null
+            },
+            {
+                type: "training_certificate",
+                qualificationId
+            }
+        ];
+
+        for (const document of documents) {
+
+            const assetId = randomUUID();
+
+            await db.query(`
+                INSERT INTO booking_expert_application_documents (
+                    revision_id,
+                    qualification_id,
+                    document_type,
+                    original_filename,
+                    mime_type,
+                    file_size_bytes,
+                    sha256_checksum,
+                    storage_provider,
+                    storage_asset_id,
+                    storage_public_id,
+                    storage_resource_type,
+                    storage_delivery_type,
+                    scan_status,
+                    scanned_at
+                )
+                VALUES (
+                    $1, $2, $3,
+                    'synthetic-test.pdf',
+                    'application/pdf',
+                    1024,
+                    $4,
+                    'cloudinary',
+                    $5,
+                    $6,
+                    'raw',
+                    'authenticated',
+                    'clean',
+                    clock_timestamp()
+                )
+            `, [
+                revisionId,
+                document.qualificationId,
+                document.type,
+                "a".repeat(64),
+                assetId,
+                `synthetic-tests/${assetId}`
+            ]);
+        }
+
+        // Accept declaration after all evidence has been added.
+
+await db.query(`
+    UPDATE booking_expert_application_revisions
+    SET declaration_accepted = TRUE,
+        declaration_version = '2.0',
+        declaration_accepted_at = clock_timestamp()
+    WHERE revision_id = $1
+`, [revisionId]);
+
+// Submit the completed revision.
+
+await db.query(`
+    UPDATE booking_expert_application_revisions
+    SET submitted_at = clock_timestamp()
+    WHERE revision_id = $1
+`, [revisionId]);
+
+        await db.query(`
+            UPDATE booking_expert_applications
+            SET status = 'submitted',
+                submitted_at = clock_timestamp()
+            WHERE application_id = $1
+        `, [applicationId]);
+
+        await db.query(
+            "SET CONSTRAINTS ALL IMMEDIATE"
+        );
+
+        await db.query("COMMIT");
+
+        return {
+            userId,
+            applicationId,
+            revisionId,
+            qualificationId
         };
 
     } catch (error) {

@@ -17,6 +17,7 @@ import {
     findInitialExpertProfileRevision,
     inheritExpertProfileQualifications,
     inheritExpertProfileCredentials,
+    issueApprovedApplicationGrant,
     inheritExpertProfileDocuments
 } from "../../models/booking/expertProvisioning.model.js";
 
@@ -277,7 +278,70 @@ export const initializeApprovedExpertProfile = async (
 // ============================================
 // TRANSACTIONAL EXPERT PROVISIONING
 // ============================================
+export const provisionMajorityApprovedExpert = async (
+    {
+        applicationId,
+        adminUserId,
+        adminSessionId
+    },
+    db
+) => {
+    const parsed = secureInputSchema(
+        z.strictObject({
+            applicationId: z.uuid(),
+            adminUserId: z.uuid(),
+            adminSessionId: z.uuid()
+        })
+    ).safeParse({
+        applicationId,
+        adminUserId,
+        adminSessionId
+    });
 
+    if (!parsed.success) {
+        throw new AppError(
+            "Invalid automatic provisioning request",
+            400
+        );
+    }
+
+    const adminSession =
+        await lockProvisioningAdminSession({
+            adminUserId,
+            adminSessionId
+        }, db);
+
+    if (!adminSession) {
+        throw new AppError(
+            "A valid administrator session is required",
+            403
+        );
+    }
+
+    try {
+        const grantId =
+            await issueApprovedApplicationGrant(
+                applicationId,
+                db
+            );
+
+        if (!grantId) {
+            throw new AppError(
+                "Expert access authorization failed",
+                409
+            );
+        }
+
+        return await provisionApprovedExpert({
+            grantId,
+            adminUserId,
+            adminSessionId
+        }, db);
+
+    } catch (error) {
+        throw mapProvisioningError(error);
+    }
+};
 export const provisionApprovedExpert = async (
     input,
     db

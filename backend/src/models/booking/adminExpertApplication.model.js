@@ -308,6 +308,7 @@ export async function lockAdminApplication(
         SELECT
             application_id,
             user_id,
+            provisioned_at,
             status
         FROM public.booking_expert_applications
         WHERE application_id = $1

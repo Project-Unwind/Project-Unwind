@@ -4,7 +4,12 @@ import {
     loginExpert,
     refreshExpertSession
 } from "../../services/booking/expertAuth.service.js";
-
+import {
+    checkExpertUsernameAvailability,
+    generateCredentialVerification,
+    changeExpertUsername,
+    changeExpertPassword
+} from "../../services/booking/expertCredentials.service.js";
 import {
     getCurrentExpert,
     getExpertSessions,
@@ -527,6 +532,85 @@ async (req, res, next) => {
             data
         });
 
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const expertUsernameAvailability =
+async (req, res, next) => {
+    try {
+        const data =
+            await checkExpertUsernameAvailability(
+                req.expert,
+                req.validatedQuery
+            );
+
+        return res.status(200).json({
+            success: true,
+            data
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+
+export const expertCredentialVerificationOptions =
+async (req, res, next) => {
+    try {
+        const data =
+            await generateCredentialVerification(
+                req.expert,
+                req.body
+            );
+
+        return res.status(200).json({
+            success: true,
+            data
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+
+export const expertChangeUsername =
+async (req, res, next) => {
+    try {
+        const data =
+            await changeExpertUsername(
+                req.expert,
+                req.body
+            );
+
+        return res.status(200).json({
+            success: true,
+            message:
+                "Username changed. Please log in again.",
+            data
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+
+export const expertChangePassword =
+async (req, res, next) => {
+    try {
+        const data =
+            await changeExpertPassword(
+                req.expert,
+                req.body
+            );
+
+        return res.status(200).json({
+            success: true,
+            message:
+                "Password changed. Please log in again.",
+            data
+        });
     } catch (error) {
         next(error);
     }

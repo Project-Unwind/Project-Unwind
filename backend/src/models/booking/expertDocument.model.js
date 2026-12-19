@@ -81,8 +81,9 @@ export async function findApplicationDocumentForOwner(
         d.storage_public_id,
         d.storage_resource_type,
         d.storage_delivery_type,
-        d.scan_status,
-        r.submitted_at
+       d.scan_status,
+d.scanned_at,
+r.submitted_at
       FROM public.booking_expert_application_documents d
       JOIN public.booking_expert_application_revisions r
         ON r.revision_id = d.revision_id
@@ -113,7 +114,8 @@ export async function listApplicationDocumentsForOwner(
         d.mime_type,
         d.file_size_bytes,
         d.scan_status,
-        d.created_at
+d.scanned_at,
+d.created_at
       FROM public.booking_expert_application_documents d
       JOIN public.booking_expert_application_revisions r
         ON r.revision_id = d.revision_id
@@ -158,8 +160,7 @@ export async function createProfileDocument(
         storage_asset_id,
         storage_public_id,
         storage_resource_type,
-        storage_delivery_type,
-        scan_status
+storage_delivery_type
       )
       VALUES (
         $1, $2, $3, $4, $5, $6, $7, $8,
@@ -248,8 +249,9 @@ export async function listProfileDocumentsForExpert(
         d.original_filename,
         d.mime_type,
         d.file_size_bytes,
-        d.scan_status,
-        d.created_at
+       d.scan_status,
+d.scanned_at,
+d.created_at
       FROM public.booking_expert_credential_documents d
       JOIN public.booking_expert_profile_revisions r
         ON r.revision_id = d.revision_id
