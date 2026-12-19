@@ -24,7 +24,8 @@ BriefcaseBusiness,
 FileCheck,
 X
 } from "lucide-react";
-
+import useExpertMembership
+  from "../../hooks/booking/useExpertMembership";
 import {
   useNotifications
 } from "../../context/NotificationContext";
@@ -172,16 +173,22 @@ const navigationSections = [
   {
     title: "Account",
     items: [
-      {
-        label: "My Profile",
-        to: "/dashboard/profile",
-        icon: UserRound
-      },
-      {
-        label: "Account Settings",
-        to: "/dashboard/settings",
-        icon: Settings
-      },
+     {
+  label: "My Profile",
+  to: "/dashboard/profile",
+  icon: UserRound
+},
+{
+  label: "Expert Dashboard",
+  to: "/dashboard/expert-dashboard",
+  icon: BriefcaseBusiness,
+  expertOnly: true
+},
+{
+  label: "Account Settings",
+  to: "/dashboard/settings",
+  icon: Settings
+},
       {
         label: "Safety & Reports",
         to: "/dashboard/reports",
@@ -197,10 +204,14 @@ function DashboardSidebar({
   onToggleCollapse,
   onCloseMobile
 }) {
-  const {
-    user,
-    logout
-  } = useAuth();
+const {
+  user,
+  logout
+} = useAuth();
+
+const {
+  showExpertDashboard
+} = useExpertMembership();
 
   const {
   unreadCount
@@ -349,7 +360,11 @@ function DashboardSidebar({
                 )}
 
                 <div className="dashboard-sidebar__links">
-                  {section.items.map(
+                 {section.items
+  .filter(item =>
+    !item.expertOnly || showExpertDashboard
+  )
+  .map(
                     ({
                       label,
                       to,

@@ -20,7 +20,13 @@ import {
   clearAccessToken,
   hasUsableAccessToken
 } from "../services/api";
+import {
+  clearExpertAccessToken
+} from "../services/booking/expertApi";
 
+import {
+  endExpertSessionIfPresent
+} from "../services/booking/expertAuth.service";
 import {
   getDeviceInformation
 } from "../utils/deviceInfo";
@@ -73,12 +79,20 @@ export function AuthProvider({
         setUser(currentUser);
 
         return currentUser;
-      } catch (error) {
-        clearAccessToken();
-        setUser(null);
+    } catch (error) {
+  clearExpertAccessToken();
+  clearAccessToken();
 
-        throw error;
-      }
+  window.dispatchEvent(
+    new Event("unwind:expert-session-expired")
+  );
+
+  initialAuthenticationPromise = null;
+
+  setUser(null);
+
+  throw error;
+}
     }, []);
 
   useEffect(() => {
@@ -114,10 +128,18 @@ export function AuthProvider({
 
   useEffect(() => {
     const handleSessionExpired =
-      () => {
-        setUser(null);
-        clearAccessToken();
-      };
+  () => {
+    clearExpertAccessToken();
+
+    window.dispatchEvent(
+      new Event("unwind:expert-session-expired")
+    );
+
+    initialAuthenticationPromise = null;
+
+    setUser(null);
+    clearAccessToken();
+  };
 
     window.addEventListener(
       "unwind:session-expired",
@@ -139,6 +161,14 @@ export function AuthProvider({
         password,
         rememberMe = false
       }) => {
+
+        try {
+  await endExpertSessionIfPresent();
+} catch {
+  clearExpertAccessToken();
+}
+
+initialAuthenticationPromise = null;
         const deviceInformation =
           getDeviceInformation();
 
@@ -173,23 +203,49 @@ export function AuthProvider({
       []
     );
 
-  const logout =
-    useCallback(async () => {
+const logout =
+  useCallback(async () => {
+    try {
       try {
-        await logoutUser();
-      } finally {
-        setUser(null);
+        await endExpertSessionIfPresent();
+      } catch {
+        clearExpertAccessToken();
       }
-    }, []);
 
-  const logoutEverywhere =
-    useCallback(async () => {
+      await logoutUser();
+
+    } finally {
+      initialAuthenticationPromise = null;
+
+      clearExpertAccessToken();
+      clearAccessToken();
+
+      setUser(null);
+    }
+  }, []);
+
+const logoutEverywhere =
+  useCallback(async () => {
+    try {
       try {
-        await logoutAllDevices();
-      } finally {
-        setUser(null);
+        await endExpertSessionIfPresent({
+          allSessions: true
+        });
+      } catch {
+        clearExpertAccessToken();
       }
-    }, []);
+
+      await logoutAllDevices();
+
+    } finally {
+      initialAuthenticationPromise = null;
+
+      clearExpertAccessToken();
+      clearAccessToken();
+
+      setUser(null);
+    }
+  }, []);
 
   const value =
     useMemo(

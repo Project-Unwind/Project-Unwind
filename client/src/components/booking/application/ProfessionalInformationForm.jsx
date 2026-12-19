@@ -354,7 +354,7 @@ export default function ProfessionalInformationForm({
                                 onChange={handleChange}
                                 minLength={20}
                                 maxLength={3000}
-                                rows={5}
+                                rows={3}
                                 required
                             />
 
@@ -377,7 +377,7 @@ export default function ProfessionalInformationForm({
                                 onChange={handleChange}
                                 minLength={20}
                                 maxLength={3000}
-                                rows={5}
+                                rows={3}
                                 required
                             />
 
@@ -387,7 +387,13 @@ export default function ProfessionalInformationForm({
                             </small>
 
                         </label>
+<details className="expert-optional-fields expert-field-full">
 
+    <summary>
+        Additional professional information (optional)
+    </summary>
+
+    <div className="expert-form-grid">
                         <label className="expert-field expert-field-full">
 
                             <span>Areas of practice</span>
@@ -438,7 +444,9 @@ export default function ProfessionalInformationForm({
                             />
 
                         </label>
+    </div>
 
+</details>
                     </div>
 
                     {error && (

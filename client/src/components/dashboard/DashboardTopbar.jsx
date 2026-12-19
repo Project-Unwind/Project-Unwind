@@ -193,11 +193,17 @@ const pageTitles = {
       "Manage your application, documents and verification status."
   },
 
-  "/dashboard/profile": {
-    title: "Your profile",
-    subtitle:
-      "Manage how you appear across UNWIND."
-  },
+ "/dashboard/profile": {
+  title: "Your profile",
+  subtitle:
+    "Manage how you appear across UNWIND."
+},
+
+"/dashboard/expert-dashboard": {
+  title: "Expert Dashboard",
+  subtitle:
+    "Manage your professional membership and services."
+},
 
   "/dashboard/settings": {
     title: "Account settings",

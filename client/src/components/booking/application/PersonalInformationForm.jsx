@@ -1,7 +1,4 @@
-
-import {
-    useState
-} from "react";
+import { useMemo, useState } from "react";
 
 import {
     LoaderCircle,
@@ -9,36 +6,57 @@ import {
     UserRound
 } from "lucide-react";
 
+import {
+    Country,
+    State,
+    City
+} from "country-state-city";
 
-// ============================================
-// FORM INITIALIZATION
-// ============================================
+import ISO6391 from "iso-639-1";
+
+import {
+    parsePhoneNumberFromString
+} from "libphonenumber-js";
+
+import PhoneNumberInput
+    from "../shared/PhoneNumberInput";
+
+import SearchableSelect
+    from "../shared/SearchableSelect";
+
+const COUNTRY_OPTIONS = Country.getAllCountries()
+    .map(country => ({
+        value: country.isoCode,
+        label: country.name
+    }));
+
+const LANGUAGE_OPTIONS = ISO6391.getAllNames()
+    .map(language => ({
+        value: language,
+        label: language
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label));
 
 function createPersonalForm(revision) {
-
     return {
-        fullName:
-            revision?.full_name || "",
-
-        contactPhone:
-            revision?.contact_phone || "",
-
-        country:
-            revision?.country || "",
-
-        state:
-            revision?.state || "",
-
-        city:
-            revision?.city || "",
-
-        languages:
-            Array.isArray(revision?.languages)
-                ? revision.languages.join(", ")
-                : ""
+        fullName: revision?.full_name || "",
+        contactPhone: revision?.contact_phone || "",
+        country: revision?.country || "India",
+        state: revision?.state || "",
+        city: revision?.city || "",
+        languages: Array.isArray(revision?.languages)
+            ? revision.languages
+            : []
     };
 }
 
+function findOption(options, name) {
+    return options.find(
+        option =>
+            option.label.toLowerCase() ===
+            String(name || "").toLowerCase()
+    ) || null;
+}
 
 export default function PersonalInformationForm({
     revision,
@@ -46,64 +64,96 @@ export default function PersonalInformationForm({
     saving = false,
     onSave
 }) {
-
     const [form, setForm] = useState(
         () => createPersonalForm(revision)
     );
 
-    const [error, setError] =
-        useState(null);
+    const [error, setError] = useState(null);
 
+    const selectedCountry = findOption(
+        COUNTRY_OPTIONS,
+        form.country
+    );
 
-    function handleChange(event) {
+    const stateOptions = useMemo(() => {
+        if (!selectedCountry) return [];
 
-        const { name, value } =
-            event.target;
+        return State.getStatesOfCountry(
+            selectedCountry.value
+        ).map(state => ({
+            value: state.isoCode,
+            label: state.name
+        }));
+    }, [selectedCountry]);
 
-        setForm((current) => ({
+    const selectedState = findOption(
+        stateOptions,
+        form.state
+    );
+
+    const cityOptions = useMemo(() => {
+        if (!selectedCountry) return [];
+
+        const cities = selectedState
+            ? City.getCitiesOfState(
+                selectedCountry.value,
+                selectedState.value
+            )
+            : stateOptions.length === 0
+                ? City.getCitiesOfCountry(
+                    selectedCountry.value
+                )
+                : [];
+
+        return [...new Set(
+            (cities || []).map(city => city.name)
+        )].map(name => ({
+            value: name,
+            label: name
+        }));
+    }, [selectedCountry, selectedState, stateOptions]);
+
+    const selectedLanguages = form.languages.map(
+        language =>
+            findOption(LANGUAGE_OPTIONS, language) || {
+                value: language,
+                label: language
+            }
+    );
+
+    function updateForm(changes) {
+        setForm(current => ({
             ...current,
-            [name]: value
+            ...changes
         }));
 
         setError(null);
     }
 
-
     async function handleSubmit(event) {
-
         event.preventDefault();
 
-        if (disabled || saving) {
+        if (disabled || saving) return;
+
+        const phone = form.contactPhone
+            ? parsePhoneNumberFromString(form.contactPhone)
+            : null;
+
+        if (
+            form.contactPhone &&
+            (!phone || !phone.isValid())
+        ) {
+            setError("Please enter a valid contact number.");
             return;
         }
 
-        const languages = [
-            ...new Map(
-                form.languages
-                    .split(",")
-                    .map((value) => value.trim())
-                    .filter(Boolean)
-                    .map((value) => [
-                        value.toLowerCase(),
-                        value
-                    ])
-            ).values()
-        ];
-
         const payload = {
             fullName: form.fullName.trim(),
-
-            contactPhone:
-                form.contactPhone.trim() || null,
-
+            contactPhone: phone?.number || null,
             country: form.country.trim(),
-
-            state:
-                form.state.trim() || null,
-
+            state: form.state.trim() || null,
             city: form.city.trim(),
-
-            languages
+            languages: form.languages
         };
 
         if (
@@ -111,40 +161,15 @@ export default function PersonalInformationForm({
             !payload.country ||
             !payload.city
         ) {
-
-            setError(
-                "Full name, country and city are required."
-            );
-
+            setError("Please complete your name and location.");
             return;
         }
 
         if (
-            payload.contactPhone &&
-            !/^\+[1-9]\d{7,14}$/.test(
-                payload.contactPhone
-            )
+            payload.languages.length < 1 ||
+            payload.languages.length > 15
         ) {
-
-            setError(
-                "Enter your phone number in international format."
-            );
-
-            return;
-        }
-
-        if (
-            languages.length < 1 ||
-            languages.length > 15 ||
-            languages.some(
-                (language) => language.length > 60
-            )
-        ) {
-
-            setError(
-                "Enter between 1 and 15 valid languages."
-            );
-
+            setError("Select between 1 and 15 languages.");
             return;
         }
 
@@ -153,14 +178,17 @@ export default function PersonalInformationForm({
         await onSave(payload);
     }
 
-
     return (
         <section className="expert-panel">
 
             <h2>
                 <UserRound size={20} />
-                Personal information
+                Tell us about yourself
             </h2>
+
+            <p>
+                Let's start with your basic information.
+            </p>
 
             <form onSubmit={handleSubmit}>
 
@@ -172,117 +200,186 @@ export default function PersonalInformationForm({
                     <div className="expert-form-grid">
 
                         <label className="expert-field">
-
                             <span>Full legal name *</span>
 
                             <input
-                                name="fullName"
                                 value={form.fullName}
-                                onChange={handleChange}
+                                onChange={event =>
+                                    updateForm({
+                                        fullName: event.target.value
+                                    })
+                                }
+                                autoComplete="name"
                                 minLength={2}
                                 maxLength={150}
-                                autoComplete="name"
                                 required
                             />
-
                         </label>
 
                         <label className="expert-field">
-
-                            <span>Verified email address</span>
+                            <span>Verified email</span>
 
                             <input
                                 type="email"
-                                value={
-                                    revision?.contact_email || ""
-                                }
+                                value={revision?.contact_email || ""}
                                 readOnly
                             />
 
                             <small>
                                 Linked to your Unwind account.
                             </small>
-
                         </label>
 
-                        <label className="expert-field">
+                        <div className="expert-field expert-field-full">
 
-                            <span>Contact phone</span>
-
-                            <input
-                                type="tel"
-                                name="contactPhone"
+                            <PhoneNumberInput
                                 value={form.contactPhone}
-                                onChange={handleChange}
-                                placeholder="+91XXXXXXXXXX"
-                                maxLength={16}
-                                autoComplete="tel"
+                                disabled={disabled || saving}
+                                onChange={contactPhone =>
+                                    updateForm({ contactPhone })
+                                }
                             />
 
-                        </label>
+                        </div>
 
-                        <label className="expert-field">
+                        <div className="expert-field">
+                            <label htmlFor="expert-country">
+                                Country *
+                            </label>
 
-                            <span>Country *</span>
+                            <SearchableSelect
+                                inputId="expert-country"
+                                options={COUNTRY_OPTIONS}
+                                value={selectedCountry}
+                                disabled={disabled || saving}
+                                placeholder="Search country..."
+                                onChange={option =>
+                                    updateForm({
+                                        country: option?.label || "",
+                                        state: "",
+                                        city: ""
+                                    })
+                                }
+                            />
+                        </div>
 
-                            <input
-                                name="country"
-                                value={form.country}
-                                onChange={handleChange}
-                                maxLength={100}
-                                autoComplete="country-name"
-                                required
+                        <div className="expert-field">
+                            <label htmlFor="expert-state">
+                                State or region
+                            </label>
+
+                            {stateOptions.length > 0 ? (
+                                <SearchableSelect
+                                    inputId="expert-state"
+                                    options={stateOptions}
+                                    value={selectedState}
+                                    disabled={
+                                        disabled ||
+                                        saving ||
+                                        !selectedCountry
+                                    }
+                                    placeholder="Search state..."
+                                    onChange={option =>
+                                        updateForm({
+                                            state: option?.label || "",
+                                            city: ""
+                                        })
+                                    }
+                                />
+                            ) : (
+                                <input
+                                    id="expert-state"
+                                    value={form.state}
+                                    disabled={!selectedCountry}
+                                    maxLength={100}
+                                    onChange={event =>
+                                        updateForm({
+                                            state: event.target.value
+                                        })
+                                    }
+                                    placeholder="State or region"
+                                />
+                            )}
+                        </div>
+
+                        <div className="expert-field">
+                            <label htmlFor="expert-city">
+                                City *
+                            </label>
+
+                            <SearchableSelect
+                                inputId="expert-city"
+                                options={cityOptions}
+                                value={
+                                    findOption(
+                                        cityOptions,
+                                        form.city
+                                    ) || (
+                                        form.city
+                                            ? {
+                                                value: form.city,
+                                                label: form.city
+                                            }
+                                            : null
+                                    )
+                                }
+                                disabled={
+                                    disabled ||
+                                    saving ||
+                                    !selectedCountry ||
+                                    (
+                                        stateOptions.length > 0 &&
+                                        !selectedState
+                                    )
+                                }
+                                placeholder="Search city..."
+                                onChange={option =>
+                                    updateForm({
+                                        city: option?.label || ""
+                                    })
+                                }
                             />
 
-                        </label>
-
-                        <label className="expert-field">
-
-                            <span>State or region</span>
-
                             <input
-                                name="state"
-                                value={form.state}
-                                onChange={handleChange}
-                                maxLength={100}
-                                autoComplete="address-level1"
-                            />
-
-                        </label>
-
-                        <label className="expert-field">
-
-                            <span>City *</span>
-
-                            <input
-                                name="city"
+                                aria-label="Enter city manually"
                                 value={form.city}
-                                onChange={handleChange}
                                 maxLength={100}
-                                autoComplete="address-level2"
-                                required
+                                disabled={!selectedCountry}
+                                placeholder="City not listed? Enter here"
+                                onChange={event =>
+                                    updateForm({
+                                        city: event.target.value
+                                    })
+                                }
                             />
+                        </div>
 
-                        </label>
+                        <div className="expert-field expert-field-full">
+                            <label htmlFor="expert-languages">
+                                Languages spoken *
+                            </label>
 
-                        <label className="expert-field expert-field-full">
-
-                            <span>Languages spoken *</span>
-
-                            <input
-                                name="languages"
-                                value={form.languages}
-                                onChange={handleChange}
-                                placeholder="English, Hindi, Marathi"
-                                maxLength={930}
-                                required
+                            <SearchableSelect
+                                inputId="expert-languages"
+                                options={LANGUAGE_OPTIONS}
+                                value={selectedLanguages}
+                                multiple
+                                disabled={disabled || saving}
+                                placeholder="Search languages..."
+                                onChange={options =>
+                                    updateForm({
+                                        languages: options.map(
+                                            option => option.value
+                                        )
+                                    })
+                                }
                             />
 
                             <small>
-                                Separate languages using commas.
+                                Select languages you can comfortably
+                                communicate in.
                             </small>
-
-                        </label>
+                        </div>
 
                     </div>
 
@@ -303,7 +400,6 @@ export default function PersonalInformationForm({
                                 className="expert-button expert-button-primary"
                                 disabled={saving}
                             >
-
                                 {saving
                                     ? <LoaderCircle size={17} />
                                     : <Save size={17} />
@@ -311,9 +407,8 @@ export default function PersonalInformationForm({
 
                                 {saving
                                     ? "Saving..."
-                                    : "Save personal information"
+                                    : "Save & continue"
                                 }
-
                             </button>
 
                         </div>

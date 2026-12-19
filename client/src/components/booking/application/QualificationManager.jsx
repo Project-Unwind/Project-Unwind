@@ -174,17 +174,25 @@ export default function QualificationManager({
 
             completionYear,
 
-            registrationNumber:
-                form.registrationNumber.trim() || null,
+registrationNumber:
+    requiresRegistration
+        ? form.registrationNumber.trim() || null
+        : null,
 
-            issuingAuthority:
-                form.issuingAuthority.trim() || null,
+issuingAuthority:
+    requiresRegistration
+        ? form.issuingAuthority.trim() || null
+        : null,
 
-            issuedOn:
-                form.issuedOn || null,
+issuedOn:
+    requiresRegistration
+        ? form.issuedOn || null
+        : null,
 
-            expiresOn:
-                form.expiresOn || null,
+expiresOn:
+    requiresRegistration
+        ? form.expiresOn || null
+        : null,
 
             additionalDetails: {
                 description:
@@ -564,7 +572,8 @@ export default function QualificationManager({
                                 />
 
                             </label>
-
+{requiresRegistration && (
+    <>
                             <label className="expert-field">
 
                                 <span>
@@ -612,19 +621,22 @@ export default function QualificationManager({
 
                             </label>
 
-                            <label className="expert-field">
+                          <label className="expert-field">
 
-                                <span>Expiry date</span>
+    <span>Expiry date</span>
 
-                                <input
-                                    type="date"
-                                    name="expiresOn"
-                                    value={form.expiresOn}
-                                    onChange={handleChange}
-                                    min={form.issuedOn || undefined}
-                                />
+    <input
+        type="date"
+        name="expiresOn"
+        value={form.expiresOn}
+        onChange={handleChange}
+        min={form.issuedOn || undefined}
+    />
 
-                            </label>
+</label>
+
+    </>
+)}
 
                             <label className="expert-field expert-field-full">
 
@@ -639,8 +651,9 @@ export default function QualificationManager({
                                 />
 
                             </label>
-
+     
                         </div>
+                            
 
                         <div className="expert-form-actions">
 

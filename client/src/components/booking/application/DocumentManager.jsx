@@ -1,8 +1,4 @@
-
-import {
-    useRef,
-    useState
-} from "react";
+import { useState } from "react";
 
 import {
     FileText,
@@ -10,7 +6,7 @@ import {
     Download,
     Trash2,
     ShieldCheck,
-    Clock,
+    CheckCircle2,
     AlertTriangle
 } from "lucide-react";
 
@@ -18,436 +14,354 @@ import {
     validateExpertApplicationDocument
 } from "../../../services/booking/expertApplicationService";
 
+const MAX_DOCUMENTS = 5;
 
-const DOCUMENT_TYPES = [
-    { value: "identity_proof", label: "Identity proof" },
-    { value: "degree_certificate", label: "Degree certificate" },
-    { value: "diploma_certificate", label: "Diploma certificate" },
-    { value: "professional_license", label: "Professional license" },
-    { value: "registration_certificate", label: "Registration certificate" },
-    { value: "experience_certificate", label: "Experience certificate" },
-    { value: "training_certificate", label: "Training certificate" },
-    { value: "other", label: "Other supporting document" }
+const DOCUMENT_SLOTS = [
+    {
+        id: "identity",
+        title: "Identity proof",
+        description: "Government-issued identity document.",
+        types: [
+            {
+                value: "identity_proof",
+                label: "Identity proof"
+            }
+        ]
+    },
+    {
+        id: "academic",
+        title: "Academic qualification",
+        description: "Your relevant degree or diploma.",
+        types: [
+            {
+                value: "degree_certificate",
+                label: "Degree certificate",
+                qualifications: ["degree"]
+            },
+            {
+                value: "diploma_certificate",
+                label: "Diploma certificate",
+                qualifications: ["diploma"]
+            }
+        ]
+    },
+    {
+        id: "registration",
+        title: "Professional registration",
+        description: "Your current registration or professional licence.",
+        types: [
+            {
+                value: "registration_certificate",
+                label: "Registration certificate",
+                qualifications: ["professional_registration"]
+            },
+            {
+                value: "professional_license",
+                label: "Professional licence",
+                qualifications: ["professional_license"]
+            }
+        ]
+    },
+    {
+        id: "experience",
+        title: "Experience certificate",
+        description: "Evidence of previous professional experience.",
+        types: [
+            {
+                value: "experience_certificate",
+                label: "Experience certificate"
+            }
+        ]
+    },
+    {
+        id: "additional",
+        title: "Additional certification",
+        description: "Relevant training or professional certification.",
+        types: [
+            {
+                value: "training_certificate",
+                label: "Training certificate",
+                qualifications: ["training", "certification"]
+            },
+            {
+                value: "other",
+                label: "Other certification",
+                qualifications: ["other", "certification"]
+            }
+        ]
+    }
 ];
 
+const DEGREE_CATEGORIES = new Set([
+    "psychiatrist",
+    "clinical_psychologist",
+    "counselling_psychologist",
+    "mental_health_counsellor",
+    "psychotherapist"
+]);
 
-const SCAN_STATUSES = {
-    pending: {
-        label: "Awaiting security scan",
-        icon: Clock
-    },
+const REGISTRATION_CATEGORIES = new Set([
+    "psychiatrist",
+    "clinical_psychologist"
+]);
 
-    clean: {
-        label: "Security scan passed",
-        icon: ShieldCheck
-    },
-
-    infected: {
-        label: "Unsafe document",
-        icon: AlertTriangle
-    },
-
-    failed: {
-        label: "Security scan failed",
-        icon: AlertTriangle
-    }
-};
-
-
-function formatFileSize(value) {
-
-    const bytes = Number(value);
-
-    if (!Number.isFinite(bytes) || bytes < 0) {
-        return "Unknown size";
-    }
-
-    if (bytes < 1024) {
-        return `${bytes} B`;
-    }
-
-    if (bytes < 1024 * 1024) {
-        return `${(bytes / 1024).toFixed(1)} KB`;
-    }
-
-    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+function formatFileSize(bytes) {
+    return `${(Number(bytes) / 1024 / 1024).toFixed(2)} MB`;
 }
 
-
-function getDocumentTypeLabel(type) {
-
-    return DOCUMENT_TYPES.find(
-        (item) => item.value === type
-    )?.label || "Supporting document";
-}
-
-
-function DocumentScanStatus({ status }) {
-
-    const scan = SCAN_STATUSES[status] || {
-        label: "Scan status unavailable",
-        icon: AlertTriangle
-    };
-
-    const Icon = scan.icon;
-
-    return (
-        <span className="expert-scan-status">
-
-            <Icon size={15} />
-
-            {scan.label}
-
-        </span>
-    );
-}
-
-
-export default function DocumentManager({
-    documents = [],
-    qualifications = [],
-    disabled = false,
-    busy = false,
-    pendingAction = null,
-    uploadProgress = null,
+function DocumentSlot({
+    slot,
+    documents,
+    qualifications,
+    required,
+    disabled,
+    busy,
+    limitReached,
     onUpload,
     onDownload,
     onRemove
 }) {
-
-    const fileInputRef = useRef(null);
-
-    const [file, setFile] =
-        useState(null);
-
-    const [documentType, setDocumentType] =
-        useState("identity_proof");
+    const [documentType, setDocumentType] = useState(
+        slot.types[0].value
+    );
 
     const [qualificationId, setQualificationId] =
         useState("");
 
-    const [error, setError] =
-        useState(null);
+    const [file, setFile] = useState(null);
 
+    const [error, setError] = useState(null);
 
-    const uploading =
-        pendingAction === "upload_document";
+    const [uploading, setUploading] = useState(false);
 
-    const isIdentityProof =
-        documentType === "identity_proof";
+    const selectedType = slot.types.find(
+        type => type.value === documentType
+    );
 
+    const requiresQualification =
+        Boolean(selectedType?.qualifications);
 
-    function handleDocumentTypeChange(event) {
+    const matchingQualifications =
+        qualifications.filter(qualification =>
+            selectedType?.qualifications?.includes(
+                qualification.qualification_type
+            )
+        );
 
-        const value = event.target.value;
-
-        setDocumentType(value);
-
-        if (value === "identity_proof") {
-            setQualificationId("");
-        }
-
-        setError(null);
-    }
-
-
-    function handleFileChange(event) {
-
-        const selectedFile =
-            event.target.files?.[0];
-
-        setFile(null);
-        setError(null);
-
-        if (!selectedFile) {
-            return;
-        }
-
-        try {
-
-            validateExpertApplicationDocument(
-                selectedFile
-            );
-
-            setFile(selectedFile);
-
-        } catch (validationError) {
-
-            setError(validationError.message);
-
-            event.target.value = "";
-        }
-    }
-
-
-    function clearFile() {
-
-        setFile(null);
-
-        if (fileInputRef.current) {
-            fileInputRef.current.value = "";
-        }
-    }
-
+    const existingDocuments = documents.filter(
+        document =>
+            slot.types.some(
+                type => type.value === document.document_type
+            )
+    );
 
     async function handleUpload(event) {
-
         event.preventDefault();
 
-        if (disabled || busy) {
+        if (
+            disabled ||
+            busy ||
+            uploading ||
+            limitReached ||
+            existingDocuments.length
+        ) {
             return;
         }
 
         try {
-
             validateExpertApplicationDocument(file);
 
-            if (documents.length >= 30) {
-                throw new Error(
-                    "Maximum document limit reached."
-                );
-            }
-
             if (
-                qualificationId &&
-                !qualifications.some(
-                    (qualification) =>
-                        qualification.qualification_id ===
-                        qualificationId
+                requiresQualification &&
+                !matchingQualifications.some(
+                    item =>
+                        item.qualification_id === qualificationId
                 )
             ) {
                 throw new Error(
-                    "Select an existing qualification."
+                    "Select the corresponding qualification."
                 );
             }
 
-        } catch (validationError) {
+            setError(null);
+            setUploading(true);
 
-            setError(validationError.message);
-            return;
-        }
-
-        setError(null);
-
-        const result = await onUpload(
-            file,
-            {
+            const result = await onUpload(file, {
                 documentType,
+                qualificationId: requiresQualification
+                    ? qualificationId
+                    : null
+            });
 
-                qualificationId:
-                    isIdentityProof
-                        ? null
-                        : qualificationId || null
+            if (result) {
+                setFile(null);
+                setQualificationId("");
             }
-        );
 
-        if (result) {
-
-            clearFile();
-
-            setDocumentType("identity_proof");
-
-            setQualificationId("");
+        } catch (uploadError) {
+            setError(
+                uploadError.message ||
+                "Unable to upload document."
+            );
+        } finally {
+            setUploading(false);
         }
     }
-
-
-    async function handleRemove(document) {
-
-        if (disabled || busy) {
-            return;
-        }
-
-        const confirmed = window.confirm(
-            `Remove "${document.original_filename}"?`
-        );
-
-        if (!confirmed) {
-            return;
-        }
-
-        setError(null);
-
-        await onRemove(document.document_id);
-    }
-
 
     return (
-        <section className="expert-panel">
+        <article className="expert-document-slot">
 
             <div className="expert-section-heading">
 
-                <h2>
-                    <FileText size={20} />
-                    Supporting documents
-                </h2>
+                <h3>
+                    <FileText size={18} />
+                    {" "}{slot.title}
+                </h3>
 
-                <small>{documents.length}/30</small>
-
-            </div>
-
-            <p>
-                Upload your identity proof and supporting
-                evidence for professional verification.
-                Documents are private and are not published
-                on your expert profile.
-            </p>
-
-            <div className="expert-message expert-message-info">
-
-                <ShieldCheck size={17} />
-
-                {" "}Only documents that pass security scanning
-                can be downloaded or included in a submitted
-                application.
+                <small>
+                    {required ? "Required" : "If applicable"}
+                </small>
 
             </div>
 
-            {documents.length === 0 && (
-                <div className="expert-empty">
-                    No supporting documents uploaded.
-                </div>
-            )}
+            <p>{slot.description}</p>
 
-            <div className="expert-record-list">
+            {existingDocuments.map(document => {
 
-                {documents.map((document) => {
+                const unavailable = ![
+                    "pending",
+                    "clean"
+                ].includes(document.scan_status);
 
-                    const qualification =
-                        qualifications.find(
-                            (item) =>
-                                item.qualification_id ===
-                                document.qualification_id
-                        );
+                return (
+                    <div
+                        className="expert-record"
+                        key={document.document_id}
+                    >
 
-                    const canDownload =
-                        document.scan_status === "clean";
+                        <div className="expert-record-content">
 
-                    return (
-                        <article
-                            className="expert-record"
-                            key={document.document_id}
-                        >
+                            <strong>
+                                {document.original_filename}
+                            </strong>
 
-                            <div className="expert-record-content">
-
-                                <small>
-                                    {getDocumentTypeLabel(
-                                        document.document_type
-                                    )}
-                                </small>
-
-                                <h3>
-                                    {document.original_filename}
-                                </h3>
-
-                                <p>
-                                    {formatFileSize(
-                                        document.file_size_bytes
-                                    )}
-                                </p>
-
-                                {qualification && (
-                                    <p>
-                                        Linked qualification:{" "}
-                                        {qualification.qualification_name}
-                                    </p>
+                            <small>
+                                {formatFileSize(
+                                    document.file_size_bytes
                                 )}
+                            </small>
 
-                                <DocumentScanStatus
-                                    status={document.scan_status}
-                                />
+                            <span className="expert-scan-status">
 
-                            </div>
+                                {unavailable
+                                    ? <AlertTriangle size={16} />
+                                    : <CheckCircle2 size={16} />
+                                }
 
-                            <div className="expert-record-actions">
+                                {unavailable
+                                    ? "Unavailable — replace document"
+                                    : "Uploaded for manual verification"
+                                }
 
+                            </span>
+
+                        </div>
+
+                        <div className="expert-record-actions">
+
+                            <button
+                                type="button"
+                                className="expert-button"
+                                disabled={busy || unavailable}
+                                onClick={() =>
+                                    onDownload(
+                                        document.document_id,
+                                        document.original_filename
+                                    )
+                                }
+                            >
+                                <Download size={16} />
+                                Download
+                            </button>
+
+                            {!disabled && (
                                 <button
                                     type="button"
-                                    className="expert-button"
-                                    disabled={busy || !canDownload}
-                                    onClick={() =>
-                                        onDownload(
-                                            document.document_id,
-                                            document.original_filename
-                                        )
-                                    }
-                                >
-                                    <Download size={16} />
-                                    Download
-                                </button>
-
-                                {!disabled && (
-                                    <button
-                                        type="button"
-                                        className="expert-button expert-button-danger"
-                                        disabled={busy}
-                                        onClick={() =>
-                                            handleRemove(document)
+                                    className="expert-button expert-button-danger"
+                                    disabled={busy}
+                                    onClick={() => {
+                                        if (
+                                            window.confirm(
+                                                "Remove this document?"
+                                            )
+                                        ) {
+                                            onRemove(
+                                                document.document_id
+                                            );
                                         }
-                                    >
-                                        <Trash2 size={16} />
-                                        Remove
-                                    </button>
-                                )}
+                                    }}
+                                >
+                                    <Trash2 size={16} />
+                                    Remove
+                                </button>
+                            )}
 
-                            </div>
+                        </div>
 
-                        </article>
-                    );
-                })}
+                    </div>
+                );
+            })}
 
-            </div>
+            {!disabled &&
+                !existingDocuments.length &&
+                !limitReached && (
 
-            {!disabled && documents.length < 30 && (
-
-                <form
-                    className="expert-subform"
-                    onSubmit={handleUpload}
-                >
-
-                    <h3>Upload supporting document</h3>
+                <form onSubmit={handleUpload}>
 
                     <fieldset
                         className="expert-fieldset"
-                        disabled={busy}
+                        disabled={busy || uploading}
                     >
 
                         <div className="expert-form-grid">
 
-                            <label className="expert-field">
+                            {slot.types.length > 1 && (
+                                <label className="expert-field">
 
-                                <span>Document type *</span>
+                                    <span>Document type</span>
 
-                                <select
-                                    value={documentType}
-                                    onChange={
-                                        handleDocumentTypeChange
-                                    }
-                                    required
-                                >
-                                    {DOCUMENT_TYPES.map(
-                                        (type) => (
+                                    <select
+                                        value={documentType}
+                                        onChange={event => {
+                                            setDocumentType(
+                                                event.target.value
+                                            );
+                                            setQualificationId("");
+                                            setError(null);
+                                        }}
+                                    >
+                                        {slot.types.map(type => (
                                             <option
                                                 key={type.value}
                                                 value={type.value}
                                             >
                                                 {type.label}
                                             </option>
-                                        )
-                                    )}
-                                </select>
+                                        ))}
+                                    </select>
 
-                            </label>
+                                </label>
+                            )}
 
-                            {!isIdentityProof && (
+                            {requiresQualification && (
                                 <label className="expert-field">
 
-                                    <span>Linked qualification</span>
+                                    <span>Qualification *</span>
 
                                     <select
                                         value={qualificationId}
-                                        onChange={(event) =>
+                                        required
+                                        onChange={event =>
                                             setQualificationId(
                                                 event.target.value
                                             )
@@ -455,11 +369,11 @@ export default function DocumentManager({
                                     >
 
                                         <option value="">
-                                            No linked qualification
+                                            Select qualification
                                         </option>
 
-                                        {qualifications.map(
-                                            (qualification) => (
+                                        {matchingQualifications.map(
+                                            qualification => (
                                                 <option
                                                     key={
                                                         qualification.qualification_id
@@ -477,55 +391,57 @@ export default function DocumentManager({
 
                                     </select>
 
-                                    <small>
-                                        Link certificates and licenses
-                                        to their corresponding qualification.
-                                    </small>
+                                    {!matchingQualifications.length && (
+                                        <small>
+                                            Add the corresponding
+                                            qualification in Step 2 first.
+                                        </small>
+                                    )}
 
                                 </label>
                             )}
 
                             <label className="expert-field expert-field-full">
 
-                                <span>Choose document *</span>
+                                <span>Select document</span>
 
                                 <input
-                                    ref={fileInputRef}
                                     type="file"
                                     accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
-                                    onChange={handleFileChange}
                                     required
+                                    onChange={event => {
+                                        setFile(null);
+                                        setError(null);
+
+                                        const selected =
+                                            event.target.files?.[0];
+
+                                        if (!selected) return;
+
+                                        try {
+                                            validateExpertApplicationDocument(
+                                                selected
+                                            );
+
+                                            setFile(selected);
+
+                                        } catch (validationError) {
+                                            setError(
+                                                validationError.message
+                                            );
+
+                                            event.target.value = "";
+                                        }
+                                    }}
                                 />
 
                                 <small>
-                                    PDF, JPEG or PNG. Maximum 10 MB.
+                                    PDF, JPEG or PNG. Up to 10 MB.
                                 </small>
 
                             </label>
 
                         </div>
-
-                        {file && (
-                            <div className="expert-selected-file">
-
-                                <FileText size={18} />
-
-                                <span>{file.name}</span>
-
-                                <small>
-                                    {formatFileSize(file.size)}
-                                </small>
-
-                                <button
-                                    type="button"
-                                    className="expert-button"
-                                    onClick={clearFile}
-                                >
-                                    Clear
-                                </button>
-
-                            </div>
-                        )}
 
                         {error && (
                             <div
@@ -541,45 +457,183 @@ export default function DocumentManager({
                             <button
                                 type="submit"
                                 className="expert-button expert-button-primary"
-                                disabled={!file || busy}
+                                disabled={
+                                    !file ||
+                                    busy ||
+                                    uploading ||
+                                    (
+                                        requiresQualification &&
+                                        !qualificationId
+                                    )
+                                }
                             >
-                                <Upload size={17} />
+                                <Upload size={16} />
 
                                 {uploading
                                     ? "Uploading..."
                                     : "Upload document"
                                 }
-
                             </button>
 
                         </div>
 
                     </fieldset>
 
-                    {uploading && (
-                        <div
-                            className="expert-upload-progress"
-                            role="status"
-                        >
-
-                            <progress
-                                max={100}
-                                value={uploadProgress ?? 0}
-                            />
-
-                            <small>
-                                {uploadProgress === 100
-                                    ? "Processing document on server..."
-                                    : `Uploading: ${uploadProgress ?? 0}%`
-                                }
-                            </small>
-
-                        </div>
-                    )}
-
                 </form>
-
             )}
+
+        </article>
+    );
+}
+
+export default function DocumentManager({
+    documents = [],
+    qualifications = [],
+    professionalCategory,
+    disabled = false,
+    busy = false,
+    pendingAction = null,
+    uploadProgress = null,
+    onUpload,
+    onDownload,
+    onRemove
+}) {
+    const unknownDocuments = documents.filter(
+        document =>
+            !DOCUMENT_SLOTS.some(
+                slot => slot.types.some(
+                    type => type.value === document.document_type
+                )
+            )
+    );
+
+    return (
+        <section className="expert-panel">
+
+            <div className="expert-section-heading">
+
+                <h2>
+                    <FileText size={20} />
+                    Supporting documents
+                </h2>
+
+                <strong>
+                    {documents.length}/{MAX_DOCUMENTS}
+                </strong>
+
+            </div>
+
+            <p>
+                Upload only the documents relevant to your
+                professional application.
+            </p>
+
+            <div className="expert-message expert-message-info">
+
+                <ShieldCheck size={18} />
+
+                {" "}Your documents are stored privately
+                and reviewed by authorized verification personnel.
+
+            </div>
+
+            {documents.length > MAX_DOCUMENTS && (
+                <div className="expert-message expert-message-error">
+                    Remove extra documents before submitting.
+                </div>
+            )}
+
+            {pendingAction === "upload_document" && (
+                <div
+                    className="expert-upload-progress"
+                    role="status"
+                >
+                    <progress
+                        max={100}
+                        value={uploadProgress ?? 0}
+                    />
+
+                    <small>
+                        {uploadProgress === 100
+                            ? "Processing document..."
+                            : `Uploading: ${uploadProgress ?? 0}%`
+                        }
+                    </small>
+                </div>
+            )}
+
+            <div className="expert-document-slots">
+
+                {DOCUMENT_SLOTS.map(slot => {
+
+                    const required =
+                        slot.id === "identity" ||
+                        (
+                            slot.id === "academic" &&
+                            DEGREE_CATEGORIES.has(
+                                professionalCategory
+                            )
+                        ) ||
+                        (
+                            slot.id === "registration" &&
+                            REGISTRATION_CATEGORIES.has(
+                                professionalCategory
+                            )
+                        );
+
+                    return (
+                        <DocumentSlot
+                            key={slot.id}
+                            slot={slot}
+                            documents={documents}
+                            qualifications={qualifications}
+                            required={required}
+                            disabled={disabled}
+                            busy={busy}
+                            limitReached={
+                                documents.length >= MAX_DOCUMENTS
+                            }
+                            onUpload={onUpload}
+                            onDownload={onDownload}
+                            onRemove={onRemove}
+                        />
+                    );
+                })}
+
+                {unknownDocuments.map(document => (
+                    <article
+                        className="expert-document-slot"
+                        key={document.document_id}
+                    >
+                        <strong>
+                            {document.original_filename}
+                        </strong>
+
+                        <p>Unsupported document category.</p>
+
+                        {!disabled && (
+                            <button
+                                type="button"
+                                className="expert-button expert-button-danger"
+                                disabled={busy}
+                                onClick={() => {
+                                    if (
+                                        window.confirm(
+                                            "Remove this document?"
+                                        )
+                                    ) {
+                                        onRemove(document.document_id);
+                                    }
+                                }}
+                            >
+                                <Trash2 size={16} />
+                                Remove
+                            </button>
+                        )}
+                    </article>
+                ))}
+
+            </div>
 
         </section>
     );

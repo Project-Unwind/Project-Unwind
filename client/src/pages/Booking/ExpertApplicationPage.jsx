@@ -5,7 +5,7 @@ import {
     LoaderCircle,
     RefreshCw
 } from "lucide-react";
-
+import { useState } from "react";
 import {
     useNavigate
 } from "react-router-dom";
@@ -43,7 +43,24 @@ import "./ExpertApplication.css";
 // ============================================
 // APPLICATION STATUS
 // ============================================
-
+const APPLICATION_STEPS = [
+    {
+        title: "Personal",
+        description: "Basic information"
+    },
+    {
+        title: "Professional",
+        description: "Experience and qualifications"
+    },
+    {
+        title: "Documents",
+        description: "Supporting evidence"
+    },
+    {
+        title: "Review",
+        description: "Review and submit"
+    }
+];
 const STATUS_LABELS = {
     draft: "Draft",
     submitted: "Submitted",
@@ -59,7 +76,7 @@ const STATUS_LABELS = {
 export default function ExpertApplicationPage() {
 
     const navigate = useNavigate();
-
+const [step, setStep] = useState(0);
     const application =
         useExpertApplication();
 
@@ -244,77 +261,255 @@ export default function ExpertApplicationPage() {
                         </div>
                     )}
 
-                    <PersonalInformationForm
-                        key={`${revisionId}-personal`}
-                        revision={revision}
-                        disabled={!isEditable || isBusy}
-                        saving={
-                            pendingAction === "save_personal"
-                        }
-                        onSave={
-                            application.savePersonalInformation
-                        }
-                    />
+                  {isEditable && (
+    <nav
+        className="expert-wizard-progress"
+        aria-label="Application progress"
+    >
+        {APPLICATION_STEPS.map((item, index) => (
+            <button
+                key={item.title}
+                type="button"
+                disabled={isBusy}
+                aria-current={
+                    step === index ? "step" : undefined
+                }
+                className={
+                    `expert-wizard-step ${
+                        step === index ? "active" : ""
+                    }`
+                }
+                onClick={() => setStep(index)}
+            >
+                <span className="expert-wizard-number">
+                    {index + 1}
+                </span>
 
-                    <ProfessionalInformationForm
-                        key={`${revisionId}-professional`}
-                        revision={revision}
-                        disabled={!isEditable || isBusy}
-                        saving={
-                            pendingAction === "save_professional"
-                        }
-                        onSave={
-                            application.saveProfessionalInformation
-                        }
-                    />
+                <strong>{item.title}</strong>
 
-                    <QualificationManager
-    key={`${revisionId}-qualifications`}
-    qualifications={application.qualifications}
-    documents={application.documents}
-    disabled={!isEditable}
-    busy={isBusy}
-    onAdd={application.addQualification}
-    onEdit={application.editQualification}
-    onRemove={application.removeQualification}
-/>
+                <small>{item.description}</small>
+            </button>
+        ))}
+    </nav>
+)}
 
-<DocumentManager
-    key={`${revisionId}-documents`}
-    documents={application.documents}
-    qualifications={application.qualifications}
-    disabled={!isEditable}
-    busy={isBusy}
-    pendingAction={pendingAction}
-    uploadProgress={application.uploadProgress}
-    onUpload={application.uploadDocument}
-    onDownload={application.downloadDocument}
-    onRemove={application.removeDocument}
-/>
+<div hidden={isEditable && step !== 0}>
 
-                    <ApplicationDeclaration
-    key={`${revisionId}-declaration-${revision?.updated_at}`}
-    revision={revision}
-    disabled={!isEditable}
-    busy={isBusy}
-    onAccept={application.acceptDeclaration}
-/>
-
-{isEditable && (
-
-    <ApplicationReadiness
+    <PersonalInformationForm
+        key={`${revisionId}-personal`}
         revision={revision}
-        qualifications={application.qualifications}
-        documents={application.documents}
-        readiness={application.readiness}
-        readinessLoading={application.readinessLoading}
-        busy={isBusy}
-        canSubmit={application.canSubmit}
-        isCorrection={application.isCorrection}
-        onCheck={application.checkReadiness}
-        onSubmit={application.submitApplication}
+        disabled={!isEditable || isBusy}
+        saving={pendingAction === "save_personal"}
+        onSave={async payload => {
+            const result =
+                await application.savePersonalInformation(
+                    payload
+                );
+
+            if (result) setStep(1);
+
+            return result;
+        }}
     />
 
+</div>
+
+<div hidden={isEditable && step !== 1}>
+
+    <ProfessionalInformationForm
+        key={`${revisionId}-professional`}
+        revision={revision}
+        disabled={!isEditable || isBusy}
+        saving={pendingAction === "save_professional"}
+        onSave={
+            application.saveProfessionalInformation
+        }
+    />
+
+    <QualificationManager
+        key={`${revisionId}-qualifications`}
+        qualifications={application.qualifications}
+        documents={application.documents}
+        disabled={!isEditable}
+        busy={isBusy}
+        onAdd={application.addQualification}
+        onEdit={application.editQualification}
+        onRemove={application.removeQualification}
+    />
+
+</div>
+
+<div hidden={isEditable && step !== 2}>
+
+    <DocumentManager
+        key={`${revisionId}-documents`}
+        documents={application.documents}
+        qualifications={application.qualifications}
+        disabled={!isEditable}
+        busy={isBusy}
+        professionalCategory={revision?.professional_category}
+        pendingAction={pendingAction}
+        uploadProgress={application.uploadProgress}
+        onUpload={application.uploadDocument}
+        onDownload={application.downloadDocument}
+        onRemove={application.removeDocument}
+    />
+
+</div>
+
+<div hidden={isEditable && step !== 3}>
+
+    {isEditable && (
+        <section className="expert-panel">
+
+            <h2>Review your application</h2>
+
+            <p>
+                Confirm that your saved information
+                is correct before submitting.
+            </p>
+
+            <div className="expert-review-grid">
+
+                <article>
+                    <small>Full name</small>
+                    <strong>
+                        {revision?.full_name || "Not provided"}
+                    </strong>
+                </article>
+
+                <article>
+                    <small>Email</small>
+                    <strong>
+                        {revision?.contact_email || "Not provided"}
+                    </strong>
+                </article>
+
+                <article>
+                    <small>Contact number</small>
+                    <strong>
+                        {revision?.contact_phone || "Not provided"}
+                    </strong>
+                </article>
+
+                <article>
+                    <small>Location</small>
+                    <strong>
+                        {[
+                            revision?.city,
+                            revision?.state,
+                            revision?.country
+                        ].filter(Boolean).join(", ") ||
+                            "Not provided"}
+                    </strong>
+                </article>
+
+                <article>
+                    <small>Professional title</small>
+                    <strong>
+                        {revision?.professional_title ||
+                            "Not provided"}
+                    </strong>
+                </article>
+
+                <article>
+                    <small>Experience</small>
+                    <strong>
+                        {revision?.years_of_experience != null
+                            ? `${revision.years_of_experience} years`
+                            : "Not provided"}
+                    </strong>
+                </article>
+
+                <article>
+                    <small>Qualifications</small>
+                    <strong>
+                        {application.qualifications.length} added
+                    </strong>
+                </article>
+
+                <article>
+                    <small>Supporting documents</small>
+                    <strong>
+                        {application.documents.length} uploaded
+                    </strong>
+                </article>
+
+            </div>
+
+        </section>
+    )}
+
+    <ApplicationDeclaration
+        key={`${revisionId}-declaration-${revision?.updated_at}`}
+        revision={revision}
+        disabled={!isEditable}
+        busy={isBusy}
+        onAccept={application.acceptDeclaration}
+    />
+
+    {isEditable && (
+        <ApplicationReadiness
+            revision={revision}
+            qualifications={application.qualifications}
+            documents={application.documents}
+            readiness={application.readiness}
+            readinessLoading={application.readinessLoading}
+            busy={isBusy}
+            canSubmit={application.canSubmit}
+            isCorrection={application.isCorrection}
+            onCheck={application.checkReadiness}
+            onSubmit={application.submitApplication}
+        />
+    )}
+
+</div>
+
+{isEditable && (
+    <div className="expert-wizard-navigation">
+
+        <button
+            type="button"
+            className="expert-button"
+            disabled={step === 0 || isBusy}
+            onClick={() =>
+                setStep(current => Math.max(0, current - 1))
+            }
+        >
+            <ArrowLeft size={17} />
+            Previous
+        </button>
+
+        <span>
+            Step {step + 1} of {APPLICATION_STEPS.length}
+        </span>
+
+        {step < 3 && (
+            <button
+                type="button"
+                className="expert-button expert-button-primary"
+                disabled={isBusy}
+                onClick={() =>
+                    setStep(current => Math.min(3, current + 1))
+                }
+            >
+                Next step
+            </button>
+        )}
+
+    </div>
+)}
+
+{application.isCorrection && (
+    <CorrectionRequests
+        key={`${revisionId}-corrections`}
+        requests={application.correctionRequests}
+        isEditable={isEditable}
+        busy={isBusy}
+        canSubmit={application.canSubmit}
+        onStart={application.startCorrection}
+        onResubmit={application.resubmitApplication}
+    />
 )}
 
                    {application.isCorrection && (

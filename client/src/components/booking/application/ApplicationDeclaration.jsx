@@ -8,9 +8,9 @@ import {
 } from "lucide-react";
 
 
-const DECLARATION_VERSION = "1.0";
+const DECLARATION_VERSION = "2.0";
 
-const DECLARATION_TERMS = [
+const LEGACY_DECLARATION_TERMS = [
     "I confirm that the personal and professional information provided in this application is accurate.",
 
     "I confirm that my qualifications, registrations, licenses and supporting documents are authentic.",
@@ -22,6 +22,20 @@ const DECLARATION_TERMS = [
     "I understand that application approval does not automatically authorize expert access or public profile publication.",
 
     "I agree to provide professional services only within the scope of my qualifications and applicable legal requirements."
+];
+
+const DECLARATION_TERMS = [
+    "I confirm that my personal information, professional qualifications and supporting documents are accurate and authentic.",
+
+    "I authorize Unwind's designated verification personnel to privately review my application and supporting documents.",
+
+    "I understand that misleading information may result in rejection or revocation of expert access.",
+
+    "I understand that approval is followed by participation confirmation and secure expert account activation.",
+
+    "I understand that my professional profile requires separate approval before becoming publicly visible.",
+
+    "I agree to provide services only within the scope of my qualifications and applicable legal requirements."
 ];
 
 
@@ -43,6 +57,17 @@ export default function ApplicationDeclaration({
         revision?.declaration_version ===
             DECLARATION_VERSION;
 
+            const displayedVersion =
+    disabled && accepted
+        ? revision.declaration_version
+        : DECLARATION_VERSION;
+
+const displayedTerms =
+    displayedVersion === "1.0"
+        ? LEGACY_DECLARATION_TERMS
+        : displayedVersion === DECLARATION_VERSION
+            ? DECLARATION_TERMS
+            : [];
 
     async function handleAccept(event) {
 
@@ -78,14 +103,14 @@ export default function ApplicationDeclaration({
                 </h2>
 
                 <small>
-                    Version {DECLARATION_VERSION}
+                    Version {displayedVersion}
                 </small>
 
             </div>
 
             <ol className="expert-declaration-terms">
 
-                {DECLARATION_TERMS.map(
+                {displayedTerms.map(
                     (term, index) => (
                         <li key={index}>
                             {term}
@@ -95,7 +120,7 @@ export default function ApplicationDeclaration({
 
             </ol>
 
-            {accepted && (
+            {accepted && (disabled || currentVersionAccepted) && (
                 <div className="expert-message expert-message-success">
 
                     <CheckCircle size={17} />

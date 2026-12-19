@@ -4,7 +4,11 @@ import {
   useMemo,
   useState
 } from "react";
+import ExpertModerationForm from
+  "../../components/admin/booking/ExpertModerationForm.jsx";
 
+import ExpertDecisionPanel from
+  "../../components/admin/booking/ExpertDecisionPanel.jsx";
 import {
   AlertTriangle,
   Ban,
@@ -34,7 +38,33 @@ import {
 import "./AdminModerationDecisionPage.css";
 
 
-function AdminModerationDecisionPage() {
+const USER_MODERATION_ACTIONS = [
+  "long_suspension",
+  "permanent_ban"
+];
+
+const EXPERT_MODERATION_ACTIONS = [
+  "expert_suspension",
+  "expert_ban",
+  "expert_reinstatement"
+];
+
+const MODERATION_ACTION_LABELS = {
+  long_suspension: "Long Suspension",
+  permanent_ban: "Permanent Ban",
+  expert_suspension: "Expert Suspension",
+  expert_ban: "Expert Ban",
+  expert_reinstatement: "Expert Reinstatement"
+};
+
+
+function UserModerationPanel({
+  expertMode = false
+}) {
+  const availableActions = expertMode
+    ? EXPERT_MODERATION_ACTIONS
+    : USER_MODERATION_ACTIONS;
+
   const [
     proposals,
     setProposals
@@ -96,56 +126,63 @@ function AdminModerationDecisionPage() {
   ] = useState(null);
 
 
-  const loadProposals =
-    useCallback(
-      async ({
-        silent = false
-      } = {}) => {
-        try {
-          if (silent) {
-            setRefreshing(true);
-          } else {
-            setLoading(true);
-          }
+ const loadProposals = useCallback(
+  async ({ silent = false } = {}) => {
+    try {
+      if (silent) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
 
-          setError("");
+      setError("");
 
-          const response =
-            await getModerationProposals({
-              status:
-                statusFilter ||
-                undefined,
+      const actions = actionFilter
+        ? [actionFilter]
+        : availableActions;
 
-              actionType:
-                actionFilter ||
-                undefined,
+      const responses = await Promise.all(
+        actions.map(actionType =>
+          getModerationProposals({
+            status: statusFilter || undefined,
+            actionType,
+            limit: 50,
+            offset: 0
+          })
+        )
+      );
 
-              limit: 50,
-              offset: 0
-            });
+      const combined = responses
+        .flatMap(response => response?.proposals || [])
+        .sort((a, b) => {
+          const pendingDifference =
+            Number(b.status === "pending") -
+            Number(a.status === "pending");
 
-          setProposals(
-            response?.proposals ||
-            []
-          );
+          return pendingDifference ||
+            new Date(b.created_at).getTime() -
+            new Date(a.created_at).getTime();
+        });
 
-        } catch (err) {
-          setError(
-            err?.response?.data?.message ||
-            "Unable to load moderation decisions."
-          );
+      setProposals(combined);
 
-        } finally {
-          setLoading(false);
-          setRefreshing(false);
-        }
-      },
-      [
-        statusFilter,
-        actionFilter
-      ]
-    );
+    } catch (err) {
+      setError(
+        err?.response?.data?.message ||
+        "Unable to load moderation decisions."
+      );
 
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  },
+  [
+    statusFilter,
+    actionFilter,
+    availableActions
+  ]
+);
 
   useEffect(() => {
     loadProposals();
@@ -362,16 +399,17 @@ function AdminModerationDecisionPage() {
               MODERATION GOVERNANCE
             </span>
 
-            <h1>
-              Decision Center
-            </h1>
+          <h1>
+  {expertMode
+    ? "Expert Moderation"
+    : "Decision Center"}
+</h1>
 
-            <p>
-              Review long suspensions
-              and permanent-ban proposals
-              requiring administrator
-              majority approval.
-            </p>
+<p>
+  {expertMode
+    ? "Manage expert restrictions through administrator majority voting."
+    : "Review long suspensions and permanent-ban proposals requiring administrator majority approval."}
+</p>
           </div>
 
 
@@ -401,11 +439,18 @@ function AdminModerationDecisionPage() {
               : "Refresh"}
           </button>
 
-        </header>
+      </header>
 
+{expertMode && (
+  <ExpertModerationForm
+    onCreated={() =>
+      loadProposals({ silent: true })
+    }
+  />
+)}
 
-        {error && (
-          <div
+{error && (
+  <div
             className="admin-decision-error"
             role="alert"
           >
@@ -549,29 +594,22 @@ function AdminModerationDecisionPage() {
               </option>
             </select>
 
+<select
+  value={actionFilter}
+  onChange={event =>
+    setActionFilter(event.target.value)
+  }
+>
+  <option value="">
+    All actions
+  </option>
 
-            <select
-              value={
-                actionFilter
-              }
-              onChange={(event) =>
-                setActionFilter(
-                  event.target.value
-                )
-              }
-            >
-              <option value="">
-                All actions
-              </option>
-
-              <option value="long_suspension">
-                Long Suspension
-              </option>
-
-              <option value="permanent_ban">
-                Permanent Ban
-              </option>
-            </select>
+  {availableActions.map(action => (
+    <option key={action} value={action}>
+      {MODERATION_ACTION_LABELS[action]}
+    </option>
+  ))}
+</select>
 
           </div>
 
@@ -749,9 +787,24 @@ function ProposalCard({
     proposal.status ===
     "pending";
 
-  const isLongSuspension =
-    proposal.action_type ===
-    "long_suspension";
+const isLongSuspension = [
+  "long_suspension",
+  "expert_suspension"
+].includes(fullProposal.action_type);
+
+const isExpertProposal =
+  EXPERT_MODERATION_ACTIONS.includes(
+    fullProposal.action_type
+  );
+
+const isReinstatement =
+  fullProposal.action_type ===
+  "expert_reinstatement";
+
+const actionLabel =
+  MODERATION_ACTION_LABELS[
+    fullProposal.action_type
+  ] || "Moderation Proposal";
 
 
   return (
@@ -759,19 +812,23 @@ function ProposalCard({
 
       <div className="admin-decision-card-main">
 
-        <div
-          className={
-            isLongSuspension
-              ? "admin-decision-card-icon admin-decision-card-icon-suspension"
-              : "admin-decision-card-icon admin-decision-card-icon-ban"
-          }
-        >
-          {isLongSuspension ? (
-            <Clock3 size={19} />
-          ) : (
-            <Ban size={19} />
-          )}
-        </div>
+       <div
+  className={
+    isLongSuspension
+      ? "admin-decision-card-icon admin-decision-card-icon-suspension"
+      : isReinstatement
+        ? "admin-decision-card-icon"
+        : "admin-decision-card-icon admin-decision-card-icon-ban"
+  }
+>
+  {isLongSuspension ? (
+    <Clock3 size={19} />
+  ) : isReinstatement ? (
+    <ShieldCheck size={19} />
+  ) : (
+    <Ban size={19} />
+  )}
+</div>
 
 
         <div className="admin-decision-card-content">
@@ -782,11 +839,9 @@ function ProposalCard({
 
               <div className="admin-decision-title-line">
 
-                <strong>
-                  {isLongSuspension
-                    ? "Long Suspension"
-                    : "Permanent Ban"}
-                </strong>
+              <strong>
+  {actionLabel}
+</strong>
 
                 <StatusBadge
                   status={
@@ -797,27 +852,28 @@ function ProposalCard({
               </div>
 
 
-              <div className="admin-decision-target">
+<div className="admin-decision-target">
 
-                <UserRound
-                  size={14}
-                />
+  <UserRound size={14} />
 
-                <span>
-                  {proposal.target_username ||
-                    "Unknown user"}
-                </span>
+  <span>
+    {proposal.target_username ||
+      "Unknown user"}
+  </span>
 
-                {proposal.target_email && (
-                  <small>
-                    {
-                      proposal
-                        .target_email
-                    }
-                  </small>
-                )}
+  {proposal.target_email && (
+    <small>
+      {proposal.target_email}
+    </small>
+  )}
 
-              </div>
+</div>
+
+{isExpertProposal && (
+  <p className="expert-decision-muted">
+    Expert membership only · Regular account unaffected
+  </p>
+)}
 
             </div>
 
@@ -1436,5 +1492,84 @@ function formatDateTime(
   ).format(date);
 }
 
+
+const DECISION_SECTIONS = [
+  {
+    id: "users",
+    label: "User Moderation",
+    icon: UserRound
+  },
+  {
+    id: "applications",
+    label: "Expert Applications",
+    icon: FileCheck2
+  },
+  {
+    id: "profiles",
+    label: "Expert Profiles",
+    icon: ShieldCheck
+  },
+  {
+    id: "experts",
+    label: "Expert Moderation",
+    icon: ShieldAlert
+  }
+];
+
+function AdminModerationDecisionPage() {
+  const [activeSection, setActiveSection] =
+    useState("users");
+
+  return (
+    <div className="admin-decision-workspace">
+
+      <nav
+        className="admin-decision-navigation"
+        aria-label="Decision Center sections"
+      >
+        {DECISION_SECTIONS.map(
+          ({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              className={
+                `admin-decision-nav-button ${
+                  activeSection === id
+                    ? "is-active"
+                    : ""
+                }`
+              }
+              aria-pressed={activeSection === id}
+              onClick={() => setActiveSection(id)}
+            >
+              <Icon size={17} />
+              <span>{label}</span>
+            </button>
+          )
+        )}
+      </nav>
+
+   {activeSection === "users" ? (
+  <UserModerationPanel key="users" />
+) : activeSection === "applications" ? (
+  <ExpertDecisionPanel
+    key="applications"
+    type="application"
+  />
+) : activeSection === "profiles" ? (
+  <ExpertDecisionPanel
+    key="profiles"
+    type="profile"
+  />
+) : (
+  <UserModerationPanel
+    key="expert-moderation"
+    expertMode
+  />
+)}
+
+    </div>
+  );
+}
 
 export default AdminModerationDecisionPage;

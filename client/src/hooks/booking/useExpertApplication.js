@@ -806,7 +806,7 @@ export default function useExpertApplication() {
 
                 {
                     successMessage:
-                        "Document uploaded. Security scanning is pending."
+    "Document uploaded successfully for verification."
                 }
             );
         },
