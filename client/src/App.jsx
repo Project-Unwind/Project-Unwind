@@ -251,12 +251,7 @@ const WellnessToolkit =
     )
   );
 
-const BecomeExpertPage =
-  lazy(() =>
-    import(
-      "./pages/booking/BecomeExpertPage"
-    )
-  );
+const BecomeExpertPage = lazy(() => import("./pages/Booking/BecomeExpertPage"));
 
 const ExpertApplicationPage =
   lazy(() =>
