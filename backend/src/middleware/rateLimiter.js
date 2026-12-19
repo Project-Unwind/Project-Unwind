@@ -324,3 +324,16 @@ export const adminExpertDocumentLimiter =
         message:
             "Too many document requests. Try again shortly."
     });
+
+    export const bookingPreAuthLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: 180,
+
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+
+    message: {
+        success: false,
+        message: "Too many booking requests. Please slow down."
+    }
+});

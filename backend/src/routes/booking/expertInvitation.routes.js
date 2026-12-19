@@ -7,7 +7,9 @@ import {
 import {
     requireAdmin
 } from "../../middleware/admin/requireAdmin.js";
-
+import {
+    bookingPreAuthLimiter
+} from "../../middleware/rateLimiter.js";
 import {
     requireAdminAccess
 } from "../../middleware/admin/requireAdminAccess.js";
@@ -38,8 +40,9 @@ import {
 
 import AppError from "../../utils/AppError.js";
 
-
 const router = express.Router();
+
+router.use(bookingPreAuthLimiter);
 
 
 // ============================================

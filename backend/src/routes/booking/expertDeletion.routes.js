@@ -4,7 +4,9 @@ import rateLimit from "express-rate-limit";
 
 import {authenticateExpert
  } from "../../middleware/booking/authenticateExpert.js";
-
+import {
+    bookingPreAuthLimiter
+} from "../../middleware/rateLimiter.js";
 import {protectExpertOrigin
  } from "../../middleware/booking/protectExpertOrigin.js";
 
@@ -29,6 +31,8 @@ import {
 
 
 const router = express.Router();
+
+router.use(bookingPreAuthLimiter);
 
 
 // ============================================

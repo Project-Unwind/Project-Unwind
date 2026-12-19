@@ -3,7 +3,9 @@ import express from "express";
 import {
     authenticate
 } from "../../middleware/authenticate.js";
-
+import {
+    bookingPreAuthLimiter
+} from "../../middleware/rateLimiter.js";
 import {
     requireAdmin
 } from "../../middleware/admin/requireAdmin.js";
@@ -41,6 +43,8 @@ import * as controller from
 
 
 const router = express.Router();
+
+router.use(bookingPreAuthLimiter);
 
 
 // ============================================

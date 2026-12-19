@@ -5,7 +5,9 @@ import { z } from "zod";
 import {
     authenticate
 } from "../../middleware/authenticate.js";
-
+import {
+    bookingPreAuthLimiter
+} from "../../middleware/rateLimiter.js";
 import {
     authenticateExpert
 } from "../../middleware/booking/authenticateExpert.js";
@@ -24,8 +26,9 @@ import {
 
 import AppError from "../../utils/AppError.js";
 
-
 const router = express.Router();
+
+router.use(bookingPreAuthLimiter);
 
 const actionLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,

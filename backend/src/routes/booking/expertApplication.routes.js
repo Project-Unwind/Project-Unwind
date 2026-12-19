@@ -4,7 +4,9 @@ import { z } from "zod";
 import {
     authenticate
 } from "../../middleware/authenticate.js";
-
+import {
+    bookingPreAuthLimiter
+} from "../../middleware/rateLimiter.js";
 import {
     validate
 } from "../../middleware/validate.js";
@@ -48,6 +50,8 @@ import * as controller
 
 
 const router = express.Router();
+
+router.use(bookingPreAuthLimiter);
 
 const revisionPath =
     "/:applicationId/revisions/:revisionId";

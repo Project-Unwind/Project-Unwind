@@ -4,7 +4,9 @@ import rateLimit from "express-rate-limit";
 import {
     authenticate
 } from "../../middleware/authenticate.js";
-
+import {
+    bookingPreAuthLimiter
+} from "../../middleware/rateLimiter.js";
 import {
     requireAdmin
 } from "../../middleware/admin/requireAdmin.js";
@@ -23,8 +25,9 @@ import * as controller
 import * as validator
     from "../../validators/booking/adminExpertProfile.validator.js";
 
-
 const router = express.Router();
+
+router.use(bookingPreAuthLimiter);
 
 
 function createLimiter(limit, windowMs) {
