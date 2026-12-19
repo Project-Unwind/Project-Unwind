@@ -520,7 +520,13 @@ export async function downloadExpertApplicationDocument(
     const baseFilename = String(
         originalFilename || "expert-document"
     )
-        .replace(/[/\\:*?"<>|\u0000-\u001f\u007f]/g, "_")
+        .replace(/[/\\:*?"<>|]/g, "_")
+.replace(/[\s\S]/g, (character) => {
+    const code = character.charCodeAt(0);
+    return code <= 31 || code === 127
+        ? "_"
+        : character;
+})
         .replace(/\.[^.]+$/, "")
         .replace(/^\.+/, "")
         .trim()
