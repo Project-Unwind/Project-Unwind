@@ -4,7 +4,7 @@ import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import dotenv from "dotenv";
-
+import { csrfProtection } from "./middleware/csrfProtection.js";
 import passport from "./config/googleOAuth.js";
 
 // =====================================================
@@ -230,6 +230,8 @@ app.use(
 );
 
 app.use(cookieParser());
+
+app.use(csrfProtection);
 
 /*
 |--------------------------------------------------------------------------
