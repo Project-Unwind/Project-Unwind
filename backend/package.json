@@ -9,7 +9,7 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "check": "node --check src/server.js",
-    "test": "cross-env NODE_ENV=test node --test",
+    "test": "cross-env NODE_ENV=test node --test --test-concurrency=1",
     "test:coverage": "cross-env NODE_ENV=test node --test --experimental-test-coverage"
   },
   "keywords": [
@@ -29,6 +29,7 @@
   "dependencies": {
     "@getbrevo/brevo": "^6.0.2",
     "@google/genai": "^2.15.0",
+    "@simplewebauthn/server": "14.1.0",
     "axios": "^1.19.0",
     "bad-words": "^4.1.5",
     "bcrypt": "^6.0.0",

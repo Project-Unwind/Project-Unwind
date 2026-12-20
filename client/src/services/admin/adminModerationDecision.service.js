@@ -181,3 +181,24 @@ export async function rejectModerationProposal(
 
   return response.data;
 }
+
+export async function createExpertModerationProposal(
+  expertId,
+  { actionType, reason, durationMinutes }
+) {
+  const payload = {
+    actionType,
+    reason
+  };
+
+  if (actionType === "expert_suspension") {
+    payload.durationMinutes = durationMinutes;
+  }
+
+  const response = await api.post(
+    `/admin/moderation-decisions/experts/${expertId}/proposals`,
+    payload
+  );
+
+  return response.data;
+}

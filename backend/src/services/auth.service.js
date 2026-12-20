@@ -15,6 +15,7 @@ import {
   findUserByUsername,
   findUserByEmailOrUsername,
   findUserById,
+  lockUserForEmailVerification,
   markEmailAsVerified,
   updateLastLogin
 } from "../models/user.model.js";
@@ -30,7 +31,9 @@ import {
   verifyPassword
 } from "./password.service.js";
 
-
+import {
+  invalidateUserTokens
+} from "../models/authToken.model.js";
 import {
   startSession,
   validateRefreshSession,
@@ -53,10 +56,14 @@ export async function registerUser({
   gender = null,
   occupationType = null
 }) {
-  const normalizedEmail = email.trim().toLowerCase();
-  const normalizedUsername = username.trim();
+  const normalizedEmail =
+    email.trim().toLowerCase();
 
-  const existingEmail = await findUserByEmail(normalizedEmail);
+  const normalizedUsername =
+    username.trim();
+
+  const existingEmail =
+    await findUserByEmail(normalizedEmail);
 
   if (existingEmail) {
     throw new AppError(
@@ -65,9 +72,8 @@ export async function registerUser({
     );
   }
 
-  const existingUsername = await findUserByUsername(
-    normalizedUsername
-  );
+  const existingUsername =
+    await findUserByUsername(normalizedUsername);
 
   if (existingUsername) {
     throw new AppError(
@@ -76,9 +82,12 @@ export async function registerUser({
     );
   }
 
-  const passwordHash = await createPasswordHash(password);
+  const passwordHash =
+    await createPasswordHash(password);
 
   const client = await pool.connect();
+
+  let registrationResult;
 
   try {
     await client.query("BEGIN");
@@ -98,6 +107,7 @@ export async function registerUser({
           role,
           account_status,
           email_verified,
+          email_identity_version,
           two_factor_enabled,
           two_factor_method,
           created_at,
@@ -112,26 +122,27 @@ export async function registerUser({
 
     const user = userResult.rows[0];
 
-   const profileResult = await client.query(
-  `
-    INSERT INTO user_profiles (
-      user_id,
-      full_name,
-      date_of_birth,
-      gender,
-      occupation_type
-    )
-    VALUES ($1, $2, $3, $4, $5)
-    RETURNING *
-  `,
-  [
-    user.user_id,
-    fullName.trim(),
-    dateOfBirth,
-    gender,
-    occupationType
-  ]
-);
+    const profileResult = await client.query(
+      `
+        INSERT INTO user_profiles (
+          user_id,
+          full_name,
+          date_of_birth,
+          gender,
+          occupation_type
+        )
+        VALUES ($1, $2, $3, $4, $5)
+        RETURNING *
+      `,
+      [
+        user.user_id,
+        fullName.trim(),
+        dateOfBirth,
+        gender,
+        occupationType
+      ]
+    );
+
     const settingsResult = await client.query(
       `
         INSERT INTO user_settings (user_id)
@@ -141,21 +152,46 @@ export async function registerUser({
       [user.user_id]
     );
 
-    await client.query("COMMIT");
-
-    await createAndSendEmailVerification(user);
-
-    return {
+    registrationResult = {
       user,
       profile: profileResult.rows[0],
       settings: settingsResult.rows[0]
     };
+
+    await client.query("COMMIT");
+
   } catch (error) {
+
     await client.query("ROLLBACK");
+
     throw error;
+
   } finally {
+
     client.release();
+
   }
+
+  // Database connection has been released.
+  // Verification can safely acquire a new connection.
+
+  await createAndSendEmailVerification(
+    registrationResult.user
+  );
+
+  // Keep internal email identity version
+  // out of the public registration response.
+
+  const {
+    email_identity_version,
+    ...publicUser
+  } = registrationResult.user;
+
+  return {
+    user: publicUser,
+    profile: registrationResult.profile,
+    settings: registrationResult.settings
+  };
 }
 
 /**
@@ -454,132 +490,422 @@ function sanitizeUser(user) {
     updated_at: user.updated_at
   };
 }
+// ============================================
+// EMAIL VERIFICATION TRANSACTION
+// ============================================
 
-export async function createAndSendEmailVerification(user) {
-  const otpResult = await createTemporaryToken({
-    userId: user.user_id,
-    tokenType: "email_verification",
-    deliveryMethod: "otp",
-    expiresInMinutes: 10
-  });
+const withEmailVerificationTransaction = async (
+  callback
+) => {
+  const client = await pool.connect();
 
-  const linkResult = await createTemporaryToken({
-    userId: user.user_id,
-    tokenType: "email_verification",
-    deliveryMethod: "link",
-    expiresInMinutes: 30
-  });
+  try {
+    await client.query("BEGIN");
 
-  await sendVerificationEmail({
-    userId: user.user_id,
-    recipientEmail: user.email,
-    recipientName: user.username,
-    otp: otpResult.rawToken,
-    verificationToken: linkResult.rawToken
-  });
+    const result = await callback(client);
+
+    await client.query("COMMIT");
+
+    return result;
+
+  } catch (error) {
+
+    await client.query("ROLLBACK");
+
+    throw error;
+
+  } finally {
+
+    client.release();
+  }
+};
+// ============================================
+// CREATE AND SEND EMAIL VERIFICATION
+// ============================================
+
+export async function createAndSendEmailVerification(
+  user
+) {
+  const result =
+    await withEmailVerificationTransaction(
+      async (db) => {
+
+        const currentUser =
+          await lockUserForEmailVerification(
+            user.user_id,
+            db
+          );
+
+        if (!currentUser) {
+          throw new AppError(
+            "User account not found",
+            404
+          );
+        }
+
+        // Prevent issuing credentials for a stale
+        // email address.
+
+        if (
+          currentUser.email !== user.email
+        ) {
+          return null;
+        }
+
+        if (
+          user.email_identity_version != null &&
+          user.email_identity_version !==
+            currentUser.email_identity_version
+        ) {
+          return null;
+        }
+
+        if (currentUser.email_verified) {
+          return null;
+        }
+
+        const otpResult =
+          await createTemporaryToken(
+            {
+              userId: currentUser.user_id,
+
+              tokenType: "email_verification",
+
+              deliveryMethod: "otp",
+
+              expiresInMinutes: 10,
+
+              emailIdentityVersion:
+                currentUser.email_identity_version
+            },
+            db
+          );
+
+        const linkResult =
+          await createTemporaryToken(
+            {
+              userId: currentUser.user_id,
+
+              tokenType: "email_verification",
+
+              deliveryMethod: "link",
+
+              expiresInMinutes: 30,
+
+              emailIdentityVersion:
+                currentUser.email_identity_version
+            },
+            db
+          );
+
+        return {
+          userId: currentUser.user_id,
+
+          recipientEmail: currentUser.email,
+
+          recipientName: currentUser.username,
+
+          otp: otpResult.rawToken,
+
+          verificationToken:
+            linkResult.rawToken
+        };
+      }
+    );
+
+  if (!result) {
+    return;
+  }
+
+  // Email delivery occurs only after
+  // successful database commit.
+
+  await sendVerificationEmail(result);
 }
+// ============================================
+// VERIFY CURRENT EMAIL IDENTITY
+// ============================================
+
+const verifyCurrentEmailIdentity = async ({
+  userId,
+  rawToken,
+  deliveryMethod,
+  expectedEmail = null,
+  expectedEmailIdentityVersion
+}) => {
+
+  const result =
+    await withEmailVerificationTransaction(
+      async (db) => {
+
+        // Lock order:
+        // User -> Authentication token
+
+        const user =
+          await lockUserForEmailVerification(
+            userId,
+            db
+          );
+
+        if (!user) {
+          return {
+            error: new AppError(
+              "Invalid verification request",
+              400
+            )
+          };
+        }
+
+        // Reject requests targeting an email
+        // that has changed during verification.
+
+        if (
+          expectedEmail !== null &&
+          user.email.toLowerCase() !==
+            expectedEmail.toLowerCase()
+        ) {
+          return {
+            error: new AppError(
+              "Invalid verification request",
+              400
+            )
+          };
+        }
+
+        if (
+          user.email_identity_version !==
+          expectedEmailIdentityVersion
+        ) {
+          return {
+            error: new AppError(
+              "Invalid verification request",
+              400
+            )
+          };
+        }
+
+        if (user.email_verified) {
+          return {
+            alreadyVerified: true,
+            user: sanitizeUser(user)
+          };
+        }
+
+        const verification =
+          await verifyTemporaryToken(
+            {
+              userId: user.user_id,
+
+              rawToken,
+
+              tokenType: "email_verification",
+
+              deliveryMethod,
+
+              maximumAttempts: 5,
+
+              emailIdentityVersion:
+                user.email_identity_version
+            },
+            db
+          );
+
+        // Return errors instead of throwing here
+        // so failed OTP attempts are committed.
+
+        if (!verification.success) {
+
+          if (
+            deliveryMethod === "otp" &&
+            verification.reason ===
+              "maximum_attempts"
+          ) {
+            return {
+              error: new AppError(
+                "Too many incorrect OTP attempts. Request a new OTP.",
+                429
+              )
+            };
+          }
+
+          return {
+            error: new AppError(
+              deliveryMethod === "otp"
+                ? "Invalid or expired verification OTP"
+                : "Invalid or expired verification link",
+              400
+            )
+          };
+        }
+
+        // Token consumption and email verification
+        // must succeed in the same transaction.
+
+        const verifiedUser =
+          await markEmailAsVerified(
+            user.user_id,
+
+            user.email_identity_version,
+
+            db
+          );
+
+        if (!verifiedUser) {
+
+          // Throwing here rolls back token
+          // consumption as well.
+
+          throw new AppError(
+            "Unable to verify the current email identity",
+            409
+          );
+        }
+
+        // Invalidate all remaining verification
+        // credentials, including the sibling link
+        // or OTP.
+
+        await invalidateUserTokens(
+          {
+            userId: user.user_id,
+
+            tokenType: "email_verification"
+          },
+          db
+        );
+
+        return {
+          alreadyVerified: false,
+
+          user: sanitizeUser(verifiedUser)
+        };
+      }
+    );
+
+  // Throw only after the transaction commits,
+  // preserving failed verification attempts.
+
+  if (result.error) {
+    throw result.error;
+  }
+
+  return result;
+};
+// ============================================
+// VERIFY EMAIL WITH OTP
+// ============================================
 
 export async function verifyEmailWithOTP({
   email,
   otp
 }) {
-  const user = await findUserByEmail(
-    email.trim().toLowerCase()
-  );
 
-  if (!user) {
-    throw new AppError("Invalid verification request", 400);
-  }
-
-  if (user.email_verified) {
-    return {
-      alreadyVerified: true,
-      user: sanitizeUser(user)
-    };
-  }
-
-  const verification = await verifyTemporaryToken({
-    userId: user.user_id,
-    rawToken: otp.trim(),
-    tokenType: "email_verification",
-    deliveryMethod: "otp",
-    maximumAttempts: 5
-  });
-
-  if (!verification.success) {
-    if (verification.reason === "maximum_attempts") {
-      throw new AppError(
-        "Too many incorrect OTP attempts. Request a new OTP.",
-        429
-      );
-    }
-
+  if (
+    typeof email !== "string" ||
+    typeof otp !== "string"
+  ) {
     throw new AppError(
-      "Invalid or expired verification OTP",
+      "Invalid verification request",
       400
     );
   }
 
-  const verifiedUser = await markEmailAsVerified(
-    user.user_id
-  );
+  const normalizedEmail =
+    email.trim().toLowerCase();
 
-  return {
-    alreadyVerified: false,
-    user: sanitizeUser(verifiedUser)
-  };
+  const user =
+    await findUserByEmail(
+      normalizedEmail
+    );
+
+  if (!user) {
+    throw new AppError(
+      "Invalid verification request",
+      400
+    );
+  }
+
+  return verifyCurrentEmailIdentity({
+    userId: user.user_id,
+
+    rawToken: otp.trim(),
+
+    deliveryMethod: "otp",
+
+    expectedEmail: normalizedEmail,
+
+    expectedEmailIdentityVersion:
+      user.email_identity_version
+  });
 }
+
+// ============================================
+// VERIFY EMAIL WITH LINK
+// ============================================
 
 export async function verifyEmailWithLink({
   userId,
   token
 }) {
-  const user = await findUserById(userId);
 
-  if (!user) {
-    throw new AppError("Invalid verification request", 400);
-  }
-
-  if (user.email_verified) {
-    return {
-      alreadyVerified: true,
-      user: sanitizeUser(user)
-    };
-  }
-
-  const verification = await verifyTemporaryToken({
-    userId: user.user_id,
-    rawToken: token,
-    tokenType: "email_verification",
-    deliveryMethod: "link",
-    maximumAttempts: 5
-  });
-
-  if (!verification.success) {
+  if (
+    typeof userId !== "string" ||
+    typeof token !== "string" ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)
+  ) {
     throw new AppError(
-      "Invalid or expired verification link",
+      "Invalid verification request",
       400
     );
   }
 
-  const verifiedUser = await markEmailAsVerified(
-    user.user_id
-  );
+  const user =
+    await findUserById(userId);
 
-  return {
-    alreadyVerified: false,
-    user: sanitizeUser(verifiedUser)
-  };
+  if (!user) {
+    throw new AppError(
+      "Invalid verification request",
+      400
+    );
+  }
+
+  return verifyCurrentEmailIdentity({
+    userId: user.user_id,
+
+    rawToken: token,
+
+    deliveryMethod: "link",
+
+    expectedEmail: user.email,
+
+    expectedEmailIdentityVersion:
+      user.email_identity_version
+  });
 }
 
-export async function resendEmailVerification(email) {
-  const user = await findUserByEmail(
-    email.trim().toLowerCase()
-  );
+// ============================================
+// RESEND EMAIL VERIFICATION
+// ============================================
 
-  /*
-   * Do not reveal whether an email address exists.
-   */
+export async function resendEmailVerification(
+  email
+) {
+
+  if (typeof email !== "string") {
+    return;
+  }
+
+  const normalizedEmail =
+    email.trim().toLowerCase();
+
+  const user =
+    await findUserByEmail(
+      normalizedEmail
+    );
+
+  // Preserve existing account-enumeration
+  // protection.
+
   if (!user || user.email_verified) {
     return;
   }

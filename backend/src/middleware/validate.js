@@ -1,31 +1,43 @@
+import {
+  containsUnsafeKeys
+} from "../utils/booking/secureInput.js";
+
 export function validate(schema) {
   return async function validationMiddleware(req, res, next) {
     try {
+      const input = {
+        body: req.body === undefined ? {} : req.body,
+        params: req.params ?? {},
+        query: req.query ?? {}
+      };
+
+      // Centralized prototype pollution protection.
+      if (containsUnsafeKeys(input)) {
+        return res.status(400).json({
+          success: false,
+          message: "Input contains prohibited properties"
+        });
+      }
+
       let validatedData;
 
-      // Complete Zod schema:
-      // z.object({ body, params, query })
+      // Complete Zod schema.
       if (typeof schema?.parseAsync === "function") {
-        validatedData = await schema.parseAsync({
-          body: req.body,
-          params: req.params,
-          query: req.query
-        });
+        validatedData = await schema.parseAsync(input);
       } else {
-        // Separate schemas:
-        // { body: ..., params: ..., query: ... }
+        // Separate validation schemas.
         validatedData = {
           body: schema?.body
-            ? await schema.body.parseAsync(req.body)
-            : req.body,
+            ? await schema.body.parseAsync(input.body)
+            : input.body,
 
           params: schema?.params
-            ? await schema.params.parseAsync(req.params)
-            : req.params,
+            ? await schema.params.parseAsync(input.params)
+            : input.params,
 
           query: schema?.query
-            ? await schema.query.parseAsync(req.query)
-            : req.query
+            ? await schema.query.parseAsync(input.query)
+            : input.query
         };
       }
 
@@ -36,8 +48,12 @@ export function validate(schema) {
       req.validatedQuery = validatedData.query;
 
       next();
+
     } catch (error) {
-      if (error.name === "ZodError") {
+      if (
+        error?.name === "ZodError" &&
+        Array.isArray(error.issues)
+      ) {
         return res.status(400).json({
           success: false,
           message: "Validation failed",

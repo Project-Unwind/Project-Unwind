@@ -1,0 +1,911 @@
+
+.expert-application-page {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 24px;
+    box-sizing: border-box;
+}
+
+.expert-application-header {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.expert-application-header h1 {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 600;
+}
+
+.expert-application-page p {
+    margin: 0;
+    line-height: 1.65;
+    opacity: 0.8;
+}
+
+.expert-heading-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border: 1px solid currentColor;
+    border-radius: 10px;
+}
+
+.expert-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 20px;
+    border: 1px solid rgba(128, 128, 128, 0.25);
+    border-radius: 10px;
+    min-width: 0;
+}
+
+.expert-panel h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.expert-process-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.expert-process-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 16px;
+    border: 1px solid rgba(128, 128, 128, 0.25);
+    border-radius: 8px;
+}
+
+.expert-process-card h3 {
+    margin: 0;
+    font-size: 16px;
+}
+
+.expert-process-card span,
+.expert-field small {
+    font-size: 12px;
+    opacity: 0.7;
+}
+
+.expert-process-card p {
+    font-size: 14px;
+}
+
+.expert-requirements {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-left: 20px;
+    margin: 0;
+    line-height: 1.6;
+}
+
+.expert-page-navigation {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.expert-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border: 1px solid rgba(128, 128, 128, 0.4);
+    border-radius: 7px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.expert-button-primary {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #ffffff;
+}
+
+.expert-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.expert-fieldset {
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+    border: 0;
+}
+
+.expert-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.expert-field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+}
+
+.expert-field > span {
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.expert-field-full {
+    grid-column: 1 / -1;
+}
+
+.expert-field input,
+.expert-field select,
+.expert-field textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    padding: 11px 12px;
+    border: 1px solid rgba(128, 128, 128, 0.4);
+    border-radius: 7px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 14px;
+}
+
+.expert-field select option {
+    background: Canvas;
+    color: CanvasText;
+}
+
+.expert-field textarea {
+    resize: vertical;
+    min-height: 80px;
+}
+
+.expert-field input:focus,
+.expert-field select:focus,
+.expert-field textarea:focus {
+    outline: 2px solid #2563eb;
+    outline-offset: 1px;
+}
+
+.expert-field input:disabled,
+.expert-field select:disabled,
+.expert-field textarea:disabled {
+    opacity: 0.75;
+    cursor: not-allowed;
+}
+
+.expert-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+.expert-status {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 14px;
+    border: 1px solid rgba(128, 128, 128, 0.3);
+    border-radius: 7px;
+    font-size: 14px;
+}
+
+.expert-message {
+    padding: 12px 16px;
+    border: 1px solid rgba(128, 128, 128, 0.3);
+    border-radius: 7px;
+    font-size: 14px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+.expert-fieldset > .expert-message {
+    margin-top: 16px;
+}
+
+.expert-message-error {
+    border-color: #dc2626;
+}
+
+.expert-message-success {
+    border-color: #16a34a;
+}
+
+.expert-message-info {
+    border-color: #2563eb;
+}
+
+.expert-loading {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    min-height: 100px;
+}
+
+@media (max-width: 900px) {
+    .expert-process-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .expert-application-page {
+        padding: 12px;
+        gap: 16px;
+    }
+
+    .expert-panel {
+        padding: 15px;
+    }
+
+    .expert-form-grid,
+    .expert-process-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .expert-application-header h1 {
+        font-size: 23px;
+    }
+
+    .expert-form-actions .expert-button {
+        width: 100%;
+    }
+}
+
+/* ============================================
+   QUALIFICATIONS AND DOCUMENTS
+   ============================================ */
+
+.expert-section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.expert-section-heading > small {
+    font-size: 13px;
+    opacity: 0.7;
+}
+
+.expert-empty {
+    padding: 24px 16px;
+    text-align: center;
+    border: 1px dashed rgba(128, 128, 128, 0.35);
+    border-radius: 8px;
+    font-size: 14px;
+    opacity: 0.75;
+}
+
+.expert-record-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.expert-record-list:empty {
+    display: none;
+}
+
+.expert-record {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px;
+    border: 1px solid rgba(128, 128, 128, 0.25);
+    border-radius: 8px;
+}
+
+.expert-record-content {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+    flex: 1;
+    overflow-wrap: anywhere;
+}
+
+.expert-record-content h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.expert-record-content p {
+    font-size: 13px;
+}
+
+.expert-record-content small {
+    font-size: 12px;
+    opacity: 0.7;
+}
+
+.expert-record-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.expert-record-actions .expert-button {
+    padding: 8px 12px;
+    font-size: 13px;
+}
+
+.expert-button-danger {
+    border-color: #dc2626;
+    color: #dc2626;
+}
+
+.expert-subform {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 18px;
+    border: 1px solid rgba(128, 128, 128, 0.3);
+    border-radius: 8px;
+}
+
+.expert-subform > h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.expert-scan-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    align-self: flex-start;
+    padding: 5px 9px;
+    border: 1px solid rgba(128, 128, 128, 0.35);
+    border-radius: 5px;
+    font-size: 12px;
+}
+
+.expert-selected-file {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 16px;
+    padding: 12px;
+    border: 1px solid rgba(128, 128, 128, 0.25);
+    border-radius: 7px;
+    overflow-wrap: anywhere;
+}
+
+.expert-selected-file > span {
+    flex: 1;
+    min-width: 0;
+    font-size: 14px;
+}
+
+.expert-selected-file > small {
+    font-size: 12px;
+    opacity: 0.7;
+}
+
+.expert-upload-progress {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.expert-upload-progress progress {
+    width: 100%;
+    height: 10px;
+    accent-color: #2563eb;
+}
+
+.expert-upload-progress small {
+    font-size: 13px;
+}
+
+@media (max-width: 600px) {
+
+    .expert-record {
+        flex-direction: column;
+    }
+
+    .expert-record-actions {
+        width: 100%;
+    }
+
+    .expert-record-actions .expert-button {
+        flex: 1;
+    }
+
+    .expert-subform {
+        padding: 12px;
+    }
+
+}
+
+/* ============================================
+   DECLARATION AND APPLICATION READINESS
+   ============================================ */
+
+.expert-declaration-terms {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-left: 24px;
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+.expert-checkbox-field {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px;
+    border: 1px solid rgba(128, 128, 128, 0.3);
+    border-radius: 7px;
+    font-size: 14px;
+    line-height: 1.6;
+    cursor: pointer;
+}
+
+.expert-checkbox-field input {
+    width: 17px;
+    height: 17px;
+    margin: 3px 0 0;
+    flex-shrink: 0;
+    accent-color: #2563eb;
+}
+
+.expert-muted {
+    font-size: 12px;
+    line-height: 1.6;
+    opacity: 0.7;
+}
+
+.expert-readiness-progress {
+    width: 100%;
+    height: 10px;
+    accent-color: #16a34a;
+}
+
+.expert-checklist {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.expert-checklist-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid rgba(128, 128, 128, 0.2);
+    border-radius: 7px;
+    font-size: 14px;
+}
+
+.expert-checklist-item > svg {
+    flex-shrink: 0;
+}
+
+.expert-checklist-item > span {
+    flex: 1;
+}
+
+.expert-checklist-item > small {
+    font-size: 12px;
+    opacity: 0.7;
+}
+
+.expert-check-complete {
+    color: #16a34a;
+}
+
+.expert-readiness-errors {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-left: 20px;
+    margin: 12px 0 0;
+}
+
+@media (max-width: 600px) {
+
+    .expert-checklist-item {
+        padding: 10px;
+        font-size: 13px;
+    }
+
+    .expert-checkbox-field {
+        padding: 10px;
+    }
+
+}
+/* ============================================
+   APPLICATION STATUS AND CORRECTIONS
+   ============================================ */
+
+.expert-timeline {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 8px 0;
+}
+
+.expert-timeline-item {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 12px 0;
+}
+
+.expert-timeline-item > svg {
+    flex-shrink: 0;
+    color: #16a34a;
+    margin-top: 2px;
+}
+
+.expert-timeline-item:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: 32px;
+    bottom: -10px;
+    left: 8px;
+    width: 1px;
+    background: rgba(128, 128, 128, 0.3);
+}
+
+.expert-timeline-item > div {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.expert-timeline-item strong {
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.expert-timeline-item small {
+    font-size: 12px;
+    opacity: 0.7;
+}
+
+.expert-request-message {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.expert-subform .expert-checkbox-field {
+    margin-top: 16px;
+}
+
+.expert-subform .expert-checkbox-field
+    + .expert-message {
+    margin-top: 16px;
+}
+
+.expert-subform .expert-section-heading h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+/* ============================================
+   APPLICATION WIZARD
+============================================ */
+
+.expert-application-page [hidden] {
+    display: none !important;
+}
+
+.expert-wizard-progress {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin: 24px 0;
+}
+
+.expert-wizard-step {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 16px;
+    background: transparent;
+    color: inherit;
+    border: 1px solid rgba(128, 128, 128, 0.25);
+    border-radius: 12px;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 180ms, background 180ms;
+}
+
+.expert-wizard-step.active {
+    border-color: #3b82f6;
+    background: rgba(59, 130, 246, 0.08);
+}
+
+.expert-wizard-step:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+.expert-wizard-number {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: rgba(128, 128, 128, 0.15);
+    font-weight: 600;
+}
+
+.expert-wizard-step.active .expert-wizard-number {
+    background: #2563eb;
+    color: white;
+}
+
+.expert-wizard-step small {
+    opacity: 0.65;
+    font-size: 12px;
+}
+
+.expert-wizard-navigation {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 24px 0;
+}
+
+.expert-wizard-navigation span {
+    font-size: 13px;
+    opacity: 0.7;
+}
+
+
+/* ============================================
+   PHONE INPUT
+============================================ */
+
+.expert-phone-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+}
+
+.expert-phone-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.expert-phone-country {
+    flex: 0 0 220px;
+    min-width: 0;
+}
+
+.expert-phone-segmented,
+.expert-phone-standard {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+}
+
+.expert-phone-digits {
+    display: grid;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.expert-phone-digits span {
+    display: grid;
+    place-items: center;
+    height: 48px;
+    min-width: 0;
+    border: 1px solid rgba(128, 128, 128, 0.35);
+    border-radius: 8px;
+    font-size: 17px;
+    font-weight: 500;
+}
+
+.expert-phone-digits span.active {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.12);
+}
+
+.expert-phone-segmented input.expert-phone-overlay {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: text;
+}
+
+.expert-phone-standard input {
+    width: 100%;
+}
+
+
+/* ============================================
+   OPTIONAL INFORMATION
+============================================ */
+
+.expert-optional-fields {
+    padding: 16px;
+    border: 1px solid rgba(128, 128, 128, 0.25);
+    border-radius: 10px;
+}
+
+.expert-optional-fields summary {
+    cursor: pointer;
+    font-weight: 500;
+}
+
+.expert-optional-fields[open] summary {
+    margin-bottom: 20px;
+}
+
+
+/* ============================================
+   APPLICATION REVIEW
+============================================ */
+
+.expert-review-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 20px;
+}
+
+.expert-review-grid article {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px;
+    border: 1px solid rgba(128, 128, 128, 0.2);
+    border-radius: 10px;
+    overflow-wrap: anywhere;
+}
+
+.expert-review-grid small {
+    opacity: 0.65;
+}
+
+
+/* ============================================
+   RESPONSIVE
+============================================ */
+
+@media (max-width: 768px) {
+
+    .expert-wizard-progress {
+        gap: 6px;
+    }
+
+    .expert-wizard-step {
+        align-items: center;
+        padding: 10px 4px;
+        text-align: center;
+    }
+
+    .expert-wizard-step strong {
+        font-size: 12px;
+    }
+
+    .expert-wizard-step small {
+        display: none;
+    }
+
+    .expert-phone-row {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .expert-phone-country {
+        flex: auto;
+        width: 100%;
+    }
+
+    .expert-phone-digits {
+        gap: 4px;
+    }
+
+    .expert-phone-digits span {
+        height: 42px;
+        border-radius: 5px;
+        font-size: 14px;
+    }
+
+    .expert-review-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .expert-wizard-navigation {
+        flex-wrap: wrap;
+    }
+}
+
+/* ============================================
+   DOCUMENT UPLOAD SLOTS
+============================================ */
+
+.expert-document-slots {
+    display: grid;
+    gap: 16px;
+    margin-top: 20px;
+}
+
+.expert-document-slot {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 20px;
+    border: 1px solid rgba(128, 128, 128, 0.25);
+    border-radius: 12px;
+}
+
+.expert-document-slot h3 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 16px;
+    margin: 0;
+}
+
+.expert-document-slot > p {
+    font-size: 13px;
+    opacity: 0.75;
+    margin: 0;
+}
+
+.expert-document-slot .expert-record {
+    margin: 0;
+}
+
+.expert-document-slot .expert-form-actions {
+    margin-top: 12px;
+}
+
+@media (max-width: 600px) {
+    .expert-document-slot {
+        padding: 14px;
+    }
+}

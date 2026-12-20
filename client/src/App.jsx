@@ -251,6 +251,22 @@ const WellnessToolkit =
     )
   );
 
+const BecomeExpertPage = lazy(() => import("./pages/Booking/BecomeExpertPage"));
+
+const ExpertApplicationPage =
+  lazy(() =>
+    import(
+      "./pages/Booking/ExpertApplicationPage"
+    )
+  );
+
+  const ExpertDashboardPage =
+  lazy(() =>
+    import(
+      "./pages/Booking/ExpertDashboardPage"
+    )
+  );
+
 
 /*
 |--------------------------------------------------------------------------
@@ -328,6 +344,10 @@ const AdminModerationDecisionPage =
       "./pages/admin/AdminModerationDecisionPage"
     )
   );
+
+  const ExpertEmailActionPage = lazy(() =>
+  import("./pages/Booking/ExpertEmailActionPage")
+);
 
 
 /*
@@ -472,7 +492,31 @@ function App() {
         path="/reset-password"
         element={<ResetPasswordPage />}
       />
+<Route
+  path="/expert/verify-invitation"
+  element={
+    <ExpertEmailActionPage key="verify" />
+  }
+/>
 
+<Route
+  path="/expert/setup-password"
+  element={
+    <ExpertEmailActionPage key="setup" />
+  }
+/>
+
+<Route
+  path="/expert/reset-password"
+  element={
+    <ExpertEmailActionPage key="reset" />
+  }
+/>
+
+<Route
+  path="/expert/confirm-participation"
+  element={<ExpertEmailActionPage />}
+/>
       {/*
       |--------------------------------------------------------------------------
       | Protected dashboard
@@ -538,10 +582,33 @@ function App() {
           |--------------------------------------------------------------------------
           */}
 
-          <Route
-            path="journal"
-            element={<JournalPage />}
-          />
+       <Route
+  path="journal"
+  element={<JournalPage />}
+/>
+
+{/*
+|--------------------------------------------------------------------------
+| Expert registration and application
+|--------------------------------------------------------------------------
+*/}
+
+<Route
+  path="become-an-expert"
+  element={<BecomeExpertPage />}
+/>
+
+<Route
+  path="expert-application"
+  element={<ExpertApplicationPage />}
+/>
+
+<Route
+  path="expert-dashboard"
+  element={
+    <Navigate to="/expert/workspace" replace />
+  }
+/>
 
           {/*
           |--------------------------------------------------------------------------
@@ -778,7 +845,12 @@ function App() {
 />
         </Route>
       </Route>
-
+<Route element={<ProtectedRoute />}>
+  <Route
+    path="/expert/workspace/*"
+    element={<ExpertDashboardPage />}
+  />
+</Route>
 {/*
 |--------------------------------------------------------------------------
 | Admin access

@@ -1,3 +1,8 @@
+import { z } from "zod";
+
+import {
+    createExpertModerationProposal
+} from "../../services/admin/adminModerationProposal.service.js";
 import {
   createLongSuspensionProposal,
   createPermanentBanProposal,
@@ -459,11 +464,10 @@ approveModerationProposalController(
     */
 
     const adminSessionId =
-      req.adminAccessSession
-        ?.session_id ||
-      req.adminAccessSession
-        ?.admin_access_session_id ||
-      null;
+    req.adminAccess?.session_id ||
+    req.adminAccessSession?.session_id ||
+    req.adminAccessSession?.admin_access_session_id ||
+    null;
 
 
     const result =
@@ -525,12 +529,11 @@ rejectModerationProposalController(
     } = req.params;
 
 
-    const adminSessionId =
-      req.adminAccessSession
-        ?.session_id ||
-      req.adminAccessSession
-        ?.admin_access_session_id ||
-      null;
+   const adminSessionId =
+    req.adminAccess?.session_id ||
+    req.adminAccessSession?.session_id ||
+    req.adminAccessSession?.admin_access_session_id ||
+    null;
 
 
     const result =
@@ -570,4 +573,91 @@ rejectModerationProposalController(
       error
     );
   }
+}
+
+const expertModerationSchema = z.strictObject({
+    actionType: z.enum([
+        "expert_suspension",
+        "expert_ban",
+        "expert_reinstatement"
+    ]),
+
+    reason: z.string()
+        .trim()
+        .min(1)
+        .max(2000),
+
+    durationMinutes: z.number()
+        .int()
+        .min(1)
+        .max(525600)
+        .optional()
+}).superRefine((data, ctx) => {
+    if (
+        (data.actionType === "expert_suspension") !==
+        (data.durationMinutes !== undefined)
+    ) {
+        ctx.addIssue({
+            code: "custom",
+            path: ["durationMinutes"],
+            message: "Invalid suspension duration"
+        });
+    }
+});
+
+
+export async function createExpertModerationProposalController(
+    req,
+    res,
+    next
+) {
+    try {
+        const expertId = z.uuid().safeParse(
+            req.params.expertId
+        );
+
+        const input = expertModerationSchema.safeParse(
+            req.body
+        );
+
+        if (!expertId.success || !input.success) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid expert moderation request"
+            });
+        }
+
+        const result =
+            await createExpertModerationProposal({
+                adminId: req.user.user_id,
+                expertId: expertId.data,
+                ...input.data
+            });
+
+        return res.status(201).json({
+            success: true,
+            message:
+                "Expert moderation proposal created. Majority approval is required.",
+            ...result
+        });
+
+    } catch (error) {
+        if (error.message === "EXPERT_NOT_ELIGIBLE") {
+            return res.status(409).json({
+                success: false,
+                message:
+                    "Expert is not eligible for this moderation action"
+            });
+        }
+
+        if (error.code === "23505") {
+            return res.status(409).json({
+                success: false,
+                message:
+                    "A pending expert moderation proposal already exists"
+            });
+        }
+
+        return sendModerationError(res, error);
+    }
 }

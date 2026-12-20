@@ -26,8 +26,10 @@ import {
   NotebookPen,
   Search,
   Settings,
-  ShieldCheck,
-  Sparkles,
+ ShieldCheck,
+BriefcaseBusiness,
+FileCheck,
+Sparkles,
   Users,
   Waves,
   Wind,
@@ -179,11 +181,29 @@ const pageTitles = {
       "Notice sensations throughout your body."
   },
 
-  "/dashboard/profile": {
-    title: "Your profile",
+ "/dashboard/become-an-expert": {
+    title: "Become an Expert",
     subtitle:
-      "Manage how you appear across UNWIND."
+      "Join UNWIND as a verified wellness professional."
   },
+
+  "/dashboard/expert-application": {
+    title: "Expert Application",
+    subtitle:
+      "Manage your application, documents and verification status."
+  },
+
+ "/dashboard/profile": {
+  title: "Your profile",
+  subtitle:
+    "Manage how you appear across UNWIND."
+},
+
+"/dashboard/expert-dashboard": {
+  title: "Expert Dashboard",
+  subtitle:
+    "Manage your professional membership and services."
+},
 
   "/dashboard/settings": {
     title: "Account settings",
@@ -571,6 +591,44 @@ const SEARCH_ITEMS = [
       "report post",
       "abuse",
       "harassment"
+    ]
+  },
+
+{
+    title: "Become an Expert",
+    description:
+      "Apply to join UNWIND as a wellness professional",
+    path: "/dashboard/become-an-expert",
+    icon: BriefcaseBusiness,
+    keywords: [
+      "expert",
+      "become an expert",
+      "professional",
+      "therapist",
+      "psychologist",
+      "psychiatrist",
+      "counsellor",
+      "registration",
+      "apply"
+    ]
+  },
+
+  {
+    title: "Expert Application",
+    description:
+      "Manage your expert application and verification status",
+    path: "/dashboard/expert-application",
+    icon: FileCheck,
+    keywords: [
+      "expert application",
+      "application",
+      "application status",
+      "verification",
+      "qualifications",
+      "credentials",
+      "documents",
+      "corrections",
+      "approval"
     ]
   },
 

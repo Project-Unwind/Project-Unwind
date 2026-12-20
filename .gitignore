@@ -40,3 +40,7 @@ Thumbs.db
 /Unwind-backend-docs.zip
 /Unwind-backend.zip
 /Unwind-frontend.zip
+
+
+/backend/development-schema.sql
+/backend/production-schema.sql

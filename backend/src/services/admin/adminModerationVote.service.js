@@ -2,7 +2,10 @@ import crypto from "crypto";
 
 import pool
   from "../../config/database.js";
-
+import {
+    EXPERT_MODERATION_ACTIONS,
+    executeExpertModeration
+} from "../booking/expertModeration.service.js";
 import {
   sendAdminUserNotification
 } from "./adminNotification.service.js";
@@ -61,6 +64,8 @@ async function getProposalForUpdate(
           rejected_at,
           executed_at,
           cancelled_at,
+          target_expert_id,
+eligible_admin_ids,
           created_at,
           updated_at
         FROM admin_moderation_proposals
@@ -281,7 +286,7 @@ async function createModerationAction(
 function verifyProposalHash(
   proposal
 ) {
-  const payload = [
+  const fields = [
     proposal.target_user_id,
     proposal.action_type,
     proposal.reason,
@@ -295,7 +300,15 @@ function verifyProposalHash(
     new Date(
       proposal.created_at
     ).toISOString()
-  ].join("|");
+  ];
+
+const payload = proposal.target_expert_id
+    ? JSON.stringify([
+        ...fields,
+        proposal.target_expert_id,
+        [...proposal.eligible_admin_ids].sort()
+    ])
+    : fields.join("|");
 
 
   const calculatedHash =
@@ -713,7 +726,19 @@ async function executeProposal(
 
       break;
 
+case "expert_suspension":
+case "expert_ban":
+case "expert_reinstatement":
 
+    executionResult = await executeExpertModeration(
+        client,
+        {
+            proposal,
+            executionAdminId
+        }
+    );
+
+    break;
     default:
       throw new Error(
         "INVALID_PROPOSAL_ACTION"
@@ -862,7 +887,46 @@ voteOnModerationProposal({
     verifyProposalHash(
       proposal
     );
+const isExpertAction =
+    EXPERT_MODERATION_ACTIONS.includes(
+        proposal.action_type
+    );
 
+if (isExpertAction) {
+    if (
+        adminId === proposal.target_user_id ||
+        proposal.eligible_admin_ids?.includes(
+            proposal.target_user_id
+        ) ||
+        !proposal.eligible_admin_ids?.includes(adminId) ||
+        !adminSessionId
+    ) {
+        throw new Error("INVALID_ADMIN");
+    }
+
+    const session = await client.query(`
+        SELECT s.admin_access_session_id
+
+        FROM public.admin_access_sessions s
+
+        JOIN public.users u
+            ON u.user_id = s.admin_id
+
+        WHERE s.admin_access_session_id = $1::uuid
+          AND s.admin_id = $2::uuid
+          AND s.revoked_at IS NULL
+          AND s.expires_at > clock_timestamp()
+          AND u.role = 'admin'
+          AND u.account_status = 'active'
+          AND u.email_verified = TRUE
+
+        FOR SHARE OF s, u
+    `, [adminSessionId, adminId]);
+
+    if (!session.rows.length) {
+        throw new Error("INVALID_ADMIN");
+    }
+}
 
     /*
     |--------------------------------------------------------------------------
@@ -979,11 +1043,46 @@ voteOnModerationProposal({
     |--------------------------------------------------------------------------
     */
 
-    const voteCounts =
-      await getVoteCounts(
+   let voteCounts;
+
+if (isExpertAction) {
+    const { rows } = await client.query(`
+        SELECT
+            COUNT(*) FILTER (
+                WHERE v.decision = 'approve'
+            )::integer AS approvals,
+
+            COUNT(*) FILTER (
+                WHERE v.decision = 'reject'
+            )::integer AS rejections
+
+        FROM public.admin_moderation_votes v
+
+        JOIN public.users u
+            ON u.user_id = v.admin_id
+
+        WHERE v.proposal_id = $1::uuid
+         AND v.admin_id = ANY($2::uuid[])
+AND v.admin_id <> $4::uuid
+AND v.proposal_hash = $3
+          AND u.role = 'admin'
+          AND u.account_status = 'active'
+          AND u.email_verified = TRUE
+   `, [
+    proposalId,
+    proposal.eligible_admin_ids,
+    proposal.proposal_hash,
+    proposal.target_user_id
+]);
+
+    voteCounts = rows[0];
+
+} else {
+    voteCounts = await getVoteCounts(
         client,
         proposalId
-      );
+    );
+}
 
 
     const requiredApprovals =
@@ -1164,13 +1263,67 @@ voteOnModerationProposal({
     |--------------------------------------------------------------------------
     */
 
-    if (notification) {
-      try {
+  if (notification) {
+  try {
 
-        if (
-          notification.type ===
-          "long_suspension"
-        ) {
+    // NEW EXPERT NOTIFICATIONS
+
+    if (
+      EXPERT_MODERATION_ACTIONS.includes(
+        notification.type
+      )
+    ) {
+      const messages = {
+        expert_suspension: {
+          title: "Expert Membership Suspended",
+          message:
+            "Your expert membership has been temporarily suspended following administrator approval."
+        },
+
+        expert_ban: {
+          title: "Expert Membership Restricted",
+          message:
+            "Your expert membership has been banned following administrator approval."
+        },
+
+        expert_reinstatement: {
+          title: "Expert Restriction Removed",
+          message:
+            "The administrative restriction on your expert membership has been removed."
+        }
+      };
+
+      const content = messages[notification.type];
+
+      await sendAdminUserNotification({
+        adminId: notification.adminId,
+        userId: notification.userId,
+
+        title: content.title,
+
+        message:
+          content.message +
+          " Your regular Unwind account is unaffected.",
+
+        priority: "high",
+        iconName: "shield-alert",
+        actionUrl: "/notifications",
+        referenceType: notification.type,
+        referenceId: notification.proposalId,
+
+        metadata: {
+          proposalId: notification.proposalId,
+          expiresAt: notification.expiresAt
+        }
+      });
+    }
+
+    // EXISTING USER NOTIFICATIONS
+
+    if (
+      notification.type ===
+      "long_suspension"
+    ) {
           await sendAdminUserNotification({
             adminId:
               notification.adminId,
