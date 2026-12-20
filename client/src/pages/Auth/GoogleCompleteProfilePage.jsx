@@ -603,39 +603,20 @@ disabled={loading}
 
         {/* Submit */}
 
-        <button
-          type="submit"
-
-          className="auth-submit-button"
-
-          disabled={
-            loading
-          }
-        >
-          {loading ? (
-            <>
-              <span className="auth-button-spinner" />
-
-              Creating your account…
-            </>
-          ) : (
-            "Continue to UNWIND"
-          )}{loading ? (
-  <ButtonLoader
-    label="Creating your account…"
-    size="small"
-  />
-) : (
-  "Continue to UNWIND"
-)}{loading ? (
-  <ButtonLoader
-    label="Creating your account…"
-    size="small"
-  />
-) : (
-  "Continue to UNWIND"
-)}
-        </button>
+       <button
+  type="submit"
+  className="auth-submit-button"
+  disabled={loading}
+>
+  {loading ? (
+    <ButtonLoader
+      label="Creating your account…"
+      size="small"
+    />
+  ) : (
+    "Continue to UNWIND"
+  )}
+</button>
 
       </form>
 

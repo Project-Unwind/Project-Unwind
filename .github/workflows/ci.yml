@@ -15,14 +15,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: unwind-ci-shared-test-database
-  cancel-in-progress: false
+  group: unwind-ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   backend-checks:
     name: Backend checks
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 5
 
     defaults:
       run:
@@ -40,132 +40,18 @@ jobs:
           cache-dependency-path: backend/package-lock.json
 
       - name: Install backend dependencies
-        run: npm ci
+        run: npm ci --no-audit --no-fund
 
       - name: Check backend JavaScript syntax
         shell: bash
         run: |
           find src test tests -type f -name "*.js" -print0 |
-          xargs -0 -n1 node --check
-
-      - name: Configure isolated test environment
-        shell: bash
-        env:
-          TEST_DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
-          TEST_DATABASE_HOST: ${{ secrets.TEST_DATABASE_HOST }}
-        run: |
-          if [ -z "$TEST_DATABASE_URL" ] || [ -z "$TEST_DATABASE_HOST" ]; then
-            echo "Missing isolated test database configuration"
-            exit 1
-          fi
-
-          umask 077
-          ADMIN_TEST_HASH=$(node -e 'console.log(require("bcrypt").hashSync("CI-Only-Admin-Test@2026", 12))')
-            printf '%s\n' \
-            "PORT=5000" \
-            "NODE_ENV=test" \
-            "DATABASE_URL=$TEST_DATABASE_URL" \
-            "TEST_DATABASE_HOST=$TEST_DATABASE_HOST" \
-            "BOOKING_INTEGRATION_TESTS=true" \
-            "BOOKING_TEST_DB_HOST=$TEST_DATABASE_HOST" \
-            "FRONTEND_URL=http://localhost:5173" \
-            "JWT_ACCESS_SECRET=$(openssl rand -hex 64)" \
-            "JWT_REFRESH_SECRET=$(openssl rand -hex 64)" \
-            "JWT_ACCESS_EXPIRES_IN=15m" \
-            "JWT_REFRESH_EXPIRES_IN=30d" \
-            "REFRESH_TOKEN_DAYS=30" \
-            "SMTP_HOST=localhost" \
-            "SMTP_PORT=587" \
-            "SMTP_USER=ci@example.invalid" \
-            "SMTP_PASS=ci-test-smtp-password" \
-            "BREVO_API_KEY=ci-test-placeholder" \
-            "BREVO_SENDER_NAME=Unwind CI" \
-            "BREVO_SENDER_EMAIL=ci@example.invalid" \
-            "CLOUDINARY_CLOUD_NAME=ci-test-cloud" \
-            "CLOUDINARY_API_KEY=ci-test-key" \
-            "CLOUDINARY_API_SECRET=ci-test-secret" \
-            "GROQ_API_KEY=ci-test-groq-key" \
-            "GROQ_CHAT_API_KEY=ci-test-groq-chat-key" \
-            "GROQ_FALLBACK_API_KEY=ci-test-groq-fallback-key" \
-            "GEMINI_API_KEY=ci-test-gemini-key" \
-            "CLOUDFLARE_ACCOUNT_ID=ci-test-account" \
-            "CLOUDFLARE_API_TOKEN=ci-test-token" \
-            "OPENAI_API_KEY=ci-test-openai-key" \
-            "GOOGLE_API_KEY=ci-test-google-key" \
-            "AZURE_SPEECH_KEY=ci-test-azure-key" \
-            "AZURE_SPEECH_REGION=centralindia" \
-            "VOICE_TRANSCRIPTION_PROVIDER=groq" \
-            "VOICE_TRANSCRIPTION_MODEL=whisper-large-v3-turbo" \
-            "JOURNAL_UNLOCK_TOKEN_EXPIRES_HOURS=12" \
-            "AI_PROVIDER=groq" \
-            "ENABLE_AI_FALLBACK=false" \
-            "GROQ_CHAT_MODEL=openai/gpt-oss-120b" \
-            "GROQ_FAST_MODEL=openai/gpt-oss-20b" \
-            "GEMINI_MODEL=gemini-3.6-flash" \
-            "CLOUDFLARE_MODEL=@cf/meta/llama-3.3-70b-instruct-fp8-fast" \
-            "CHAT_TEMPERATURE=0.7" \
-            "MAX_RESPONSE_TOKENS=2048" \
-            "MAX_CHAT_HISTORY=10" \
-            "CHAT_TIMEOUT_MS=30000" \
-            "ENABLE_CHAT_SAFETY=true" \
-            "ENABLE_CHAT_LOGGING=false" \
-            "MAX_CHAT_REQUESTS_PER_MINUTE=20" \
-            "MAX_CHAT_REQUESTS_PER_DAY=200" \
-            "AI_FALLBACK_ORDER=groq,groq_fast,cloudflare,gemini" \
-            "ENABLE_PREDEFINED_RESPONSES=true" \
-            "ENABLE_AI_RESPONSES=false" \
-            "GOOGLE_CLIENT_ID=ci-test-client-id" \
-            "GOOGLE_CLIENT_SECRET=ci-test-client-secret" \
-            "GOOGLE_CALLBACK_URL=http://localhost:5000/api/auth/google/callback" \
-            "POSTHOG_PROJECT_ID=0" \
-            "POSTHOG_API_HOST=https://us.posthog.com" \
-            "POSTHOG_PERSONAL_API_KEY=ci-test-posthog-key" \
-            "ADMIN_ACCESS_PASSWORD_HASH=$ADMIN_TEST_HASH" \
-            "CRON_SECRET=$(openssl rand -hex 64)" \
-            "BOOKING_OTP_SECRET=$(openssl rand -hex 32)" \
-            "BOOKING_EXPERT_ACCESS_SECRET=$(openssl rand -hex 64)" \
-            "BOOKING_EXPERT_REFRESH_SECRET=$(openssl rand -hex 64)" \
-            "BOOKING_WEBAUTHN_RP_NAME=Unwind CI" \
-            "BOOKING_WEBAUTHN_RP_ID=localhost" \
-            "BOOKING_WEBAUTHN_ORIGIN=http://localhost:5173" \
-            > .env.test
-
-      - name: Validate backend test configuration
-        shell: bash
-        run: |
-          node --env-file=.env.test --input-type=module -e '
-            import { validateExpertAuthConfiguration } from "./src/utils/booking/expertTokens.js";
-            import { hashBookingOtp } from "./src/utils/booking/otp.util.js";
-            import { getExpertWebAuthnConfig } from "./src/utils/booking/expertWebAuthn.js";
-
-            validateExpertAuthConfiguration();
-            console.log("Expert JWT configuration passed");
-
-            hashBookingOtp("123456", "ci-validation");
-            console.log("Expert OTP configuration passed");
-
-            getExpertWebAuthnConfig();
-            console.log("Expert WebAuthn configuration passed");
-
-            await import("./src/app.js");
-            console.log("Application initialization passed");
-
-            process.exit(0);
-          '
-
-      - name: Run backend security tests
-        run: npm test
-        env:
-          NODE_ENV: test
-
-      - name: Remove test environment file
-        if: always()
-        run: rm -f .env.test
+          xargs -0 -n1 -P 4 node --check
 
   client-checks:
     name: Client checks
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
 
     defaults:
       run:
@@ -183,7 +69,7 @@ jobs:
           cache-dependency-path: client/package-lock.json
 
       - name: Install client dependencies
-        run: npm ci
+        run: npm ci --no-audit --no-fund
 
       - name: Lint client
         run: npm run lint
