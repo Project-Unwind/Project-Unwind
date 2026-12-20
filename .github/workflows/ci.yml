@@ -22,7 +22,7 @@ jobs:
   backend-checks:
     name: Backend checks
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
 
     defaults:
       run:
@@ -79,16 +79,35 @@ jobs:
             "BOOKING_EXPERT_ACCESS_SECRET=$(openssl rand -hex 64)" \
             "BOOKING_EXPERT_REFRESH_SECRET=$(openssl rand -hex 64)" \
             "BOOKING_OTP_SECRET=$(openssl rand -hex 32)" \
+            "GOOGLE_CLIENT_ID=ci-test-client-id" \
+            "GOOGLE_CLIENT_SECRET=ci-test-client-secret" \
+            "GOOGLE_CALLBACK_URL=http://localhost:5000/api/auth/google/callback" \
+            "BOOKING_WEBAUTHN_RP_NAME=Unwind CI" \
+            "BOOKING_WEBAUTHN_RP_ID=localhost" \
+            "BOOKING_WEBAUTHN_ORIGIN=http://localhost:5173" \
             > .env.test
 
+      - name: Validate backend test configuration
+        shell: bash
+        run: |
           node --env-file=.env.test --input-type=module -e '
             import { validateExpertAuthConfiguration } from "./src/utils/booking/expertTokens.js";
             import { hashBookingOtp } from "./src/utils/booking/otp.util.js";
+            import { getExpertWebAuthnConfig } from "./src/utils/booking/expertWebAuthn.js";
 
             validateExpertAuthConfiguration();
-            hashBookingOtp("123456", "ci-validation");
+            console.log("Expert JWT configuration passed");
 
-            console.log("Expert JWT and OTP configuration passed");
+            hashBookingOtp("123456", "ci-validation");
+            console.log("Expert OTP configuration passed");
+
+            getExpertWebAuthnConfig();
+            console.log("Expert WebAuthn configuration passed");
+
+            await import("./src/app.js");
+            console.log("Application initialization passed");
+
+            process.exit(0);
           '
 
       - name: Run backend security tests

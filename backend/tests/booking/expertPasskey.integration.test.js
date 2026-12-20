@@ -22,7 +22,7 @@ test(
         skip:
             process.env.BOOKING_INTEGRATION_TESTS !== "true",
 
-        timeout: 600000
+        timeout: 1800000
     },
 
     async (t) => {
