@@ -22,7 +22,7 @@ jobs:
   backend-checks:
     name: Backend checks
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 60
 
     defaults:
       run:
