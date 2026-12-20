@@ -76,6 +76,9 @@ jobs:
             "JWT_ACCESS_EXPIRES_IN=15m" \
             "JWT_REFRESH_EXPIRES_IN=30d" \
             "REFRESH_TOKEN_DAYS=30" \
+            "BOOKING_EXPERT_ACCESS_SECRET=$(openssl rand -hex 64)" \
+            "BOOKING_EXPERT_REFRESH_SECRET=$(openssl rand -hex 64)" \
+            "BOOKING_OTP_SECRET=$(openssl rand -hex 64)" \
             > .env.test
 
       - name: Run backend security tests
