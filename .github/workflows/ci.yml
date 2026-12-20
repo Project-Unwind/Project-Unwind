@@ -85,6 +85,9 @@ jobs:
             "BOOKING_WEBAUTHN_RP_NAME=Unwind CI" \
             "BOOKING_WEBAUTHN_RP_ID=localhost" \
             "BOOKING_WEBAUTHN_ORIGIN=http://localhost:5173" \
+            "CLOUDINARY_CLOUD_NAME=ci-test-cloud" \
+            "CLOUDINARY_API_KEY=ci-test-key" \
+            "CLOUDINARY_API_SECRET=ci-test-secret" \
             > .env.test
 
       - name: Validate backend test configuration
