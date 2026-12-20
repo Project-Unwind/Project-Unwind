@@ -78,8 +78,18 @@ jobs:
             "REFRESH_TOKEN_DAYS=30" \
             "BOOKING_EXPERT_ACCESS_SECRET=$(openssl rand -hex 64)" \
             "BOOKING_EXPERT_REFRESH_SECRET=$(openssl rand -hex 64)" \
-            "BOOKING_OTP_SECRET=$(openssl rand -hex 64)" \
+            "BOOKING_OTP_SECRET=$(openssl rand -hex 32)" \
             > .env.test
+
+          node --env-file=.env.test --input-type=module -e '
+            import { validateExpertAuthConfiguration } from "./src/utils/booking/expertTokens.js";
+            import { hashBookingOtp } from "./src/utils/booking/otp.util.js";
+
+            validateExpertAuthConfiguration();
+            hashBookingOtp("123456", "ci-validation");
+
+            console.log("Expert JWT and OTP configuration passed");
+          '
 
       - name: Run backend security tests
         run: npm test
