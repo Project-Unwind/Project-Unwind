@@ -124,12 +124,12 @@ function assertEligibleApplicant(user) {
         );
     }
 
-    if (user.role !== "user") {
-        throw new AppError(
-            "This account is not eligible to apply",
-            403
-        );
-    }
+ if (!["user", "admin"].includes(user.role)) {
+    throw new AppError(
+        "This account is not eligible to apply",
+        403
+    );
+}
 
     if (!user.email_verified) {
         throw new AppError(
