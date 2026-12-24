@@ -16,7 +16,7 @@
     "@posthog/react": "^1.10.5",
     "@react-three/fiber": "^9.7.0",
     "@simplewebauthn/browser": "^13.3.0",
-    "axios": "^1.20.0",
+    "axios": "^1.22.0",
     "country-state-city": "^3.2.1",
     "emoji-picker-react": "^4.19.1",
     "framer-motion": "^12.42.2",
