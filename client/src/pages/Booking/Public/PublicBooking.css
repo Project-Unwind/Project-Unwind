@@ -865,3 +865,30 @@
   }
 
 }
+
+/* =========================================
+   M7 — Dark mode button contrast
+   ========================================= */
+
+[data-theme="dark"] .public-booking .pb-button.pb-button-outline {
+    color: #80c9b8;
+    background: rgba(112, 192, 173, 0.06);
+    border: 1px solid rgba(112, 192, 173, 0.35);
+}
+
+[data-theme="dark"] .public-booking .pb-button.pb-button-outline:hover:not(:disabled) {
+    color: #c5f3e7;
+    background: rgba(112, 192, 173, 0.14);
+    border-color: rgba(112, 192, 173, 0.65);
+    box-shadow: 0 4px 20px rgba(112, 192, 173, 0.08);
+}
+
+[data-theme="dark"] .public-booking .pb-button.pb-button-outline:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+[data-theme="dark"] .public-booking .pb-button.pb-button-outline:focus-visible {
+    outline: 2px solid #80c9b8;
+    outline-offset: 4px;
+}
