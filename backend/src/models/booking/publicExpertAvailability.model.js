@@ -35,10 +35,7 @@ export async function getPublicExpertAvailability(
 
             FROM eligible_expert e
 
-            CROSS JOIN generate_series(
-                0,
-                $2::INTEGER - 1
-            ) AS offsets(day_offset)
+            CROSS JOIN generate_series(0, $2::INTEGER) AS offsets(day_offset)
 
         ),
 
@@ -156,7 +153,13 @@ AND a.timezone = 'Asia/Kolkata'
 
             FROM candidate_slots s
 
-            WHERE s.starts_at > NOW()
+            WHERE s.starts_at >= statement_timestamp()
+    + make_interval(hours => $5::INTEGER)
+
+AND s.starts_at <= statement_timestamp()
+    + make_interval(hours => $2::INTEGER * 24)
+
+AND date_trunc('minute', s.starts_at) = s.starts_at
 
             AND NOT EXISTS (
 
@@ -236,12 +239,13 @@ AND a.timezone = 'Asia/Kolkata'
 
             ) AS slots
         `,
-        [
-            expertId,
-            WORKSHOP_CONFIG.availabilityWindowDays,
-            WORKSHOP_CONFIG.durations,
-            BLOCKING_BOOKING_STATUSES
-        ]
+      [
+    expertId,
+    WORKSHOP_CONFIG.availabilityWindowDays,
+    WORKSHOP_CONFIG.durations,
+    BLOCKING_BOOKING_STATUSES,
+    WORKSHOP_CONFIG.minimumAdvanceHours
+]
     );
 
 
