@@ -65,12 +65,57 @@ function LoginPage() {
   const from =
     location.state?.from;
 
-  const redirectPath =
+  const requestedPath =
     typeof from === "string"
-      ? from
-      : from?.pathname
-        ? `${from.pathname}${from.search || ""}${from.hash || ""}`
-        : "/dashboard";
+        ? from
+        : from?.pathname
+            ? `${from.pathname}${from.search || ""}${from.hash || ""}`
+            : "/dashboard";
+
+
+const redirectPath = (() => {
+
+    try {
+
+        if (!requestedPath.startsWith("/")) {
+
+            return "/dashboard";
+
+        }
+
+        const destination = new URL(
+            requestedPath,
+            window.location.origin
+        );
+
+        if (
+            destination.origin !==
+            window.location.origin
+        ) {
+
+            return "/dashboard";
+
+        }
+
+        if (destination.pathname === "/login") {
+
+            return "/dashboard";
+
+        }
+
+        return (
+            destination.pathname +
+            destination.search +
+            destination.hash
+        );
+
+    } catch {
+
+        return "/dashboard";
+
+    }
+
+})();
 
 
   /*
@@ -199,10 +244,10 @@ setFormData(
 
   if (isAuthenticated) {
     return (
-      <Navigate
-        to="/dashboard"
-        replace
-      />
+    <Navigate
+    to={redirectPath}
+    replace
+/>
     );
   }
 
