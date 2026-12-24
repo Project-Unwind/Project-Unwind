@@ -566,30 +566,32 @@ export default function PublicExpertProfilePage() {
                                         <p>60, 90 or 180 minutes</p>
 
                                     </div>
+<div className="pb-record">
 
-                                    <div className="pb-record">
+    <strong>Indicative starting price</strong>
 
-                                        <strong>Pricing</strong>
+    <p>NGOs — ₹100 per workshop</p>
 
-                                        <p>Quotation based</p>
+    <p>Other organizations — ₹500 per workshop</p>
 
-                                    </div>
+    <p className="pb-muted">
+        Final pricing is subject to expert quotation.
+    </p>
 
-                                    <button
-                                        className="pb-button"
-                                        disabled
-                                    >
+</div>
 
-                                        Request workshop — coming soon
+                                 <Link
+    className="pb-button"
+    to={`/book-a-session/request/${expertId}`}
+>
+    Request workshop
+</Link>
 
-                                    </button>
-
-                                    <p className="pb-muted">
-
-                                        Workshop requests are not yet enabled.
-
-                                    </p>
-
+<p className="pb-muted">
+    Submit your preferred workshop requirements
+    and schedule for expert review.
+    No payment is required at this stage.
+</p>
                                 </aside>
 
                             </div>
