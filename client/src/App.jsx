@@ -279,7 +279,25 @@ const ExpertApplicationPage =
       "./pages/Booking/ExpertDashboardPage"
     )
   );
+const ClientBookingGuard = lazy(
+    () => import("./pages/Booking/Client/ClientBookingGuard")
+);
 
+const BookingRequestPage = lazy(
+    () => import("./pages/Booking/Client/BookingRequestPage")
+);
+
+const BookingRequestSuccess = lazy(
+    () => import("./pages/Booking/Client/BookingRequestSuccess")
+);
+
+const ClientBookingsPage = lazy(
+    () => import("./pages/Booking/Client/ClientBookingsPage")
+);
+
+const ClientBookingDetails = lazy(
+    () => import("./pages/Booking/Client/ClientBookingDetails")
+);
 
 /*
 |--------------------------------------------------------------------------
@@ -448,6 +466,30 @@ function App() {
     path="/book-a-session/experts/:expertId"
     element={<PublicExpertProfilePage />}
 />
+
+<Route element={<ClientBookingGuard />}>
+
+    <Route
+        path="/book-a-session/request/:expertId"
+        element={<BookingRequestPage />}
+    />
+
+    <Route
+        path="/book-a-session/request/success/:bookingReference"
+        element={<BookingRequestSuccess />}
+    />
+
+    <Route
+        path="/book-a-session/my-bookings"
+        element={<ClientBookingsPage />}
+    />
+
+    <Route
+        path="/book-a-session/my-bookings/:bookingReference"
+        element={<ClientBookingDetails />}
+    />
+
+</Route>
 <Route
   path="/notifications"
   element={
