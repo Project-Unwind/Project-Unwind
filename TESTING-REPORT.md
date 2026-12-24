@@ -224,6 +224,27 @@ AI Companion is the single most-requested area for improvement — consistent wi
 - Run a dedicated Safari/iOS pass (only 1 iOS data point across both surveys).
 - Run a dedicated desktop + non-Chrome browser pass (Firefox untested; Edge/Brave/Opera only 1 each).
 
+
+## M6 — Public Booking Verification
+
+Date: December 24, 2026
+
+| Test category | Result |
+|---|---|
+| Public API smoke tests | 11/11 passed |
+| Rate-limit enforcement | Passed: HTTP 429 on request 91 |
+| Security headers | Verified |
+| Database overlap constraint | Verified |
+| Frontend production build | Passed |
+| Populated expert integration | Pending |
+| Production proxy verification | Pending |
+
+Testing scope: Targeted local smoke tests.
+
+Full regression testing was not performed.
+
+Detailed results:
+[ M6 Public Booking Documentation ](docs/booking/M6-PUBLIC-BOOKING.md)
 ---
 
 *Report generated from raw survey exports; all counts and averages computed directly from the two source spreadsheets. Free-text quotes have been paraphrased/summarized.*

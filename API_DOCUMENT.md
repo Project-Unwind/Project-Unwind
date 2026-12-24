@@ -1045,3 +1045,13 @@ Implemented event families live in `src/sockets/publicChat.socket.js`, `privateR
 ---
 
 <sub>Generated from the 25 September 2026 backend snapshot. Verify against `backend/src/` before relying on this as a public contract.</sub>
+
+
+## Book a Session — Public Booking APIs (M6)
+
+Public expert discovery, workshop configuration, profile retrieval
+and indicative availability APIs have been implemented.
+
+See [M6 Public Booking Documentation](docs/booking/M6-PUBLIC-BOOKING.md)
+for endpoint contracts, validation rules, response structures and
+security controls.

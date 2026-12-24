@@ -39,5 +39,24 @@
 - Personalized insights ("your mood tends to dip on Mondays")
 - Localization / multi-language support
 
+### M6 — Public Booking Pages and Expert Discovery
+
+- [x] Public workshop configuration
+- [x] Public expert discovery APIs
+- [x] Search, filtering and pagination
+- [x] Indicative availability engine
+- [x] Public workshop landing page
+- [x] Expert directory and profiles
+- [x] Responsive design and theme integration
+- [x] Rate-limit enforcement verification
+- [x] Targeted API smoke tests
+- [x] Implementation documentation
+- [ ] Populated expert integration verification
+- [ ] Production security configuration verification
+
+Status: Implementation complete; outstanding verification documented.
+
+Next milestone: M7 — Client Workshop Request System.
+
 ---
 *Have a feature request or bug? Open an issue on the repo.*
