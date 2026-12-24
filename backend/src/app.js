@@ -144,7 +144,8 @@ import expertDeletionRoutes
 
     import expertLifecycleRoutes
     from "./routes/booking/expertLifecycle.routes.js";
-
+import clientBookingRoutes
+    from "./routes/booking/clientBooking.routes.js";
 // =====================================================
 // Monitoring Middleware
 // =====================================================
@@ -796,7 +797,13 @@ app.use(
         publicExpertProfileRoutes
     )
 );
-
+app.use(
+    "/api/booking/client/requests",
+    ...monitoredRouter(
+        "/api/booking/client/requests",
+        clientBookingRoutes
+    )
+);
 
 // =====================================================
 // Booking — Expert Onboarding
