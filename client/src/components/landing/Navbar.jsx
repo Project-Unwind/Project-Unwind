@@ -89,13 +89,17 @@ function Navbar() {
   </span>
 </Link>
 
-        <nav className="landing-navbar__desktop-navigation">
-          {navigationLinks.map((link) => (
-            <a key={link.href} href={link.href}>
-              {link.label}
-            </a>
-          ))}
-        </nav>
+       <nav className="landing-navbar__desktop-navigation">
+  {navigationLinks.map((link) => (
+    <a key={link.href} href={link.href}>
+      {link.label}
+    </a>
+  ))}
+
+  <Link to="/book-a-session">
+    Book a Session
+  </Link>
+</nav>
 
         <div className="landing-navbar__actions">
   <LandingNotifications />
@@ -171,7 +175,12 @@ function Navbar() {
                   {link.label}
                 </a>
               ))}
-
+<Link
+  to="/book-a-session"
+  onClick={closeMenu}
+>
+  Book a Session
+</Link>
               <div className="mobile-navigation__actions">
   <LandingNotifications />
 
