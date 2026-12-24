@@ -3020,6 +3020,52 @@ Review priorities:
 
 Add a new row whenever a table, column, constraint, relationship, index, classification, owner, retention rule, or recovery decision changes. When a rule is superseded, identify both the old and replacement decision or migration.
 
+## M7 — Client Booking Database Extension
+
+### Modified Tables
+
+booking_requests:
+- Organization and contact information.
+- Workshop requirements and participant information.
+- Venue and logistics information.
+- Unique public booking reference.
+- Indicative pricing.
+- Client-scoped idempotency key.
+- SHA-256 request payload fingerprint.
+- Request expiry and acknowledgement timestamps.
+
+booking_status_events:
+- Actor type.
+- Internal event reason.
+
+### New Table
+
+booking_request_alternatives:
+- UUID primary key.
+- Booking foreign key.
+- Preference order (1 or 2).
+- Workshop start and end timestamps.
+- Creation timestamp.
+
+### Database Integrity
+
+- Unique booking reference.
+- Unique client and idempotency key combination.
+- Workshop duration constraints: 60, 90 or 180 minutes.
+- Unique alternative preference per booking.
+- Unique alternative slot per booking.
+- One blocking workshop per expert per IST calendar day.
+- Existing booking overlap exclusion constraint retained.
+- Pending request and expiry indexes.
+
+### Migration Status
+
+Development migration applied and schema inspected.
+Production migration has not been executed.
+
+Existing expert approval, provisioning and immutable
+history protections remain unchanged.
+
 ## Appendix A. Evidence and limitations
 
 Evidence used:
