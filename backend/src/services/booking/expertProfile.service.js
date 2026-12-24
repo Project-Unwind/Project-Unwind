@@ -1284,7 +1284,7 @@ const validCount = value =>
 
 const requiredSummaryFields = [
     "document_count",
-    "clean_document_count",
+    "available_document_count",
     "unsafe_document_count",
     "expired_credential_count"
 ];
@@ -1297,14 +1297,14 @@ if (
     !requiredSummaryFields.every(
         field => validCount(summary[field])
     ) ||
-    summary.clean_document_count +
+    summary.available_document_count +
         summary.unsafe_document_count !==
         summary.document_count ||
     ![
         ...evidence.qualifications,
         ...evidence.credentials
     ].every(
-        item => validCount(item.clean_document_count)
+        item => validCount(item.available_document_count)
     )
 ) {
     throw new AppError(
@@ -1428,7 +1428,7 @@ if (
 
         }
 
-        if (item.clean_document_count === 0) {
+        if (item.available_document_count === 0) {
 
             addIssue(
                 "QUALIFICATION_EVIDENCE_REQUIRED",
@@ -1482,7 +1482,7 @@ if (
 
         }
 
-        if (item.clean_document_count === 0) {
+        if (item.available_document_count === 0) {
 
             addIssue(
                 "CREDENTIAL_EVIDENCE_REQUIRED",
@@ -1505,7 +1505,7 @@ if (
         !qualifications.some(
             item =>
                 item.qualification_type === "degree" &&
-                item.clean_document_count > 0
+                item.available_document_count > 0
         )
     ) {
 
@@ -1527,7 +1527,7 @@ if (
                     "professional_license"
                 ].includes(item.credential_type) &&
                 Boolean(item.registration_number) &&
-                item.clean_document_count > 0
+                item.available_document_count > 0
         )
     ) {
 
@@ -1632,8 +1632,8 @@ if (summary.unsafe_document_count > 0) {
             documents:
                 summary.document_count,
 
-            cleanDocuments:
-                summary.clean_document_count,
+            availableDocuments:
+                summary.available_document_count,
 
             unsafeDocuments:
                 summary.unsafe_document_count,
