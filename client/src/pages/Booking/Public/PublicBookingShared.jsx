@@ -65,6 +65,10 @@ const {
       <Link to={EXPERTS_PATH}>
         Explore experts
       </Link>
+
+      <Link to="/book-a-session/my-bookings">
+    My bookings
+</Link>
     </nav>
 
     <div className="pb-header-actions">
