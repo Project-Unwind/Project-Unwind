@@ -22,6 +22,8 @@ PanelLeftOpen,
 UsersRound,
 BriefcaseBusiness,
 FileCheck,
+CalendarDays,
+ClipboardList,
 X
 } from "lucide-react";
 import useExpertMembership
@@ -154,21 +156,32 @@ const navigationSections = [
     ]
   },
 
- {
+{
     title: "Professional Services",
     items: [
-      {
-        label: "Become an Expert",
-        to: "/dashboard/become-an-expert",
-        icon: BriefcaseBusiness
-      },
-      {
-        label: "Expert Application",
-        to: "/dashboard/expert-application",
-        icon: FileCheck
-      }
+        {
+            label: "Book a Session",
+            to: "/book-a-session",
+            icon: CalendarDays,
+            end: true
+        },
+        {
+            label: "My Bookings",
+            to: "/book-a-session/my-bookings",
+            icon: ClipboardList
+        },
+        {
+            label: "Become an Expert",
+            to: "/dashboard/become-an-expert",
+            icon: BriefcaseBusiness
+        },
+        {
+            label: "Expert Application",
+            to: "/dashboard/expert-application",
+            icon: FileCheck
+        }
     ]
-  },
+},
 
   {
     title: "Account",
