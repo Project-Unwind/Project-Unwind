@@ -252,7 +252,20 @@ const WellnessToolkit =
   );
 
 const BecomeExpertPage = lazy(() => import("./pages/Booking/BecomeExpertPage"));
+const BookingLandingPage =
+    lazy(() =>
+        import("./pages/Booking/Public/BookingLandingPage")
+    );
 
+const ExpertDirectoryPage =
+    lazy(() =>
+        import("./pages/Booking/Public/ExpertDirectoryPage")
+    );
+
+const PublicExpertProfilePage =
+    lazy(() =>
+        import("./pages/Booking/Public/PublicExpertProfilePage")
+    );
 const ExpertApplicationPage =
   lazy(() =>
     import(
@@ -421,6 +434,20 @@ function App() {
         path="/"
         element={<LandingPage />}
       />
+      <Route
+    path="/book-a-session"
+    element={<BookingLandingPage />}
+/>
+
+<Route
+    path="/book-a-session/experts"
+    element={<ExpertDirectoryPage />}
+/>
+
+<Route
+    path="/book-a-session/experts/:expertId"
+    element={<PublicExpertProfilePage />}
+/>
 <Route
   path="/notifications"
   element={
