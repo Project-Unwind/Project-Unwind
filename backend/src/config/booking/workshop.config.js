@@ -55,7 +55,7 @@ export const WORKSHOP_CONFIG = Object.freeze({
     availabilityWindowDays: 30,
 
     // One primary date + two alternative dates
-    maxAlternativeDates: 2,
+    maxAlternativeDates: 0,
 
     // Maximum active pending requests per client
     maxPendingRequests: 5,
