@@ -17,7 +17,9 @@ import {
 
 import * as model
     from "../../models/booking/clientBooking.model.js";
-
+import {
+    enqueueExpertBookingEmail
+} from "../../models/booking/bookingEmailOutbox.model.js";
 
 async function withClientTransaction(
     userId,
@@ -468,7 +470,10 @@ export async function createBookingRequest(
                     reason: "Client submitted request"
                 }
             );
-
+await enqueueExpertBookingEmail(
+    db,
+    booking.booking_id
+);
             return {
 
                 bookingReference:
