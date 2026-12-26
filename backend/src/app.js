@@ -146,6 +146,9 @@ import expertDeletionRoutes
     from "./routes/booking/expertLifecycle.routes.js";
 import clientBookingRoutes
     from "./routes/booking/clientBooking.routes.js";
+import expertBookingRoutes
+    from "./routes/booking/expertBooking.routes.js";
+
 // =====================================================
 // Monitoring Middleware
 // =====================================================
@@ -820,6 +823,15 @@ app.use(
 app.use(
     "/api/booking/expert/membership",
     expertLifecycleRoutes
+);
+
+app.use(
+    "/api/booking/expert/bookings",
+
+    ...monitoredRouter(
+        "/api/booking/expert/bookings",
+        expertBookingRoutes
+    )
 );
 /*
 |--------------------------------------------------------------------------
