@@ -4,7 +4,12 @@ import {
   Settings,
   ArrowLeft,
   LogOut,
-  ShieldCheck
+  ShieldCheck,
+  Inbox,
+  BriefcaseBusiness,
+  CalendarDays,
+  CalendarClock,
+  History
 } from "lucide-react";
 
 import {
@@ -15,10 +20,35 @@ const BASE = "/expert/workspace";
 
 const navigation = [
   {
-    label: "Dashboard",
+    label: "Overview",
     path: BASE,
     icon: LayoutDashboard,
     end: true
+  },
+  {
+    label: "Booking requests",
+    path: `${BASE}/bookings`,
+    icon: Inbox
+  },
+  {
+    label: "Active bookings",
+    path: `${BASE}/active-bookings`,
+    icon: BriefcaseBusiness
+  },
+  {
+    label: "Workshop calendar",
+    path: `${BASE}/calendar`,
+    icon: CalendarDays
+  },
+  {
+    label: "Availability",
+    path: `${BASE}/availability`,
+    icon: CalendarClock
+  },
+  {
+    label: "Booking history",
+    path: `${BASE}/history`,
+    icon: History
   },
   {
     label: "Professional profile",
@@ -92,8 +122,8 @@ export default function ExpertWorkspaceSidebar({
           onClick={onExit}
           className="expert-sidebar-link"
         >
-          <ArrowLeft size={18} />
-          UNWIND Dashboard
+         <ArrowLeft size={18} />
+Back to Dashboard
         </button>
 
         <button
