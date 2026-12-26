@@ -30,7 +30,7 @@
     "@getbrevo/brevo": "^6.0.2",
     "@google/genai": "^2.15.0",
     "@simplewebauthn/server": "14.1.0",
-    "axios": "^1.19.0",
+    "axios": "^1.22.0",
     "bad-words": "^4.1.5",
     "bcrypt": "^6.0.0",
     "chart.js": "^4.5.1",
