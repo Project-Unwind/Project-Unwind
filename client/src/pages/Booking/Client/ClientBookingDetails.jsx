@@ -29,7 +29,27 @@ import {
     STATUS_LABELS
 } from "./ClientBookingShared";
 
+const REJECTION_REASONS = Object.freeze({
 
+    schedule_unavailable:
+        "Schedule unavailable",
+
+    outside_expertise:
+        "Outside professional expertise",
+
+    venue_unavailable:
+        "Venue unavailable",
+
+    logistical_constraints:
+        "Logistical constraints",
+
+    requirements_mismatch:
+        "Requirements mismatch",
+
+    other:
+        "Other reason"
+
+});
 function SafeExternalLink({ value }) {
 
     if (!value) return "Not provided";
@@ -97,7 +117,53 @@ export default function ClientBookingDetails() {
 
     return (
         <ClientBookingShell>
+{booking?.status === "rejected" &&
+ booking.rejection_reason_code && (
 
+    <section
+        className="client-rejection-notice"
+        aria-labelledby="client-rejection-heading"
+    >
+
+        <h2 id="client-rejection-heading">
+            Workshop request declined
+        </h2>
+
+        <p>
+            The selected expert has declined
+            your workshop request.
+        </p>
+
+        <RecordList records={[
+
+            [
+                "Reason",
+                REJECTION_REASONS[
+                    booking.rejection_reason_code
+                ] || "Other reason"
+            ],
+
+            [
+                "Expert explanation",
+                booking.rejection_explanation
+            ],
+
+            [
+                "Rejected on",
+                formatBookingDate(
+                    booking.rejected_at
+                )
+            ]
+
+        ]} />
+
+        <Link to="/book-a-session/experts">
+            Explore other experts
+        </Link>
+
+    </section>
+
+)}
             <Link to={CLIENT_BOOKINGS_PATH}>
                 ← Back to my bookings
             </Link>
