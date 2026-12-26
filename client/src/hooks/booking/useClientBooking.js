@@ -1,5 +1,6 @@
 import {
     useCallback,
+    useEffect,
     useRef,
     useState
 } from "react";
@@ -15,7 +16,78 @@ import {
     withdrawBooking
 } from "../../services/booking/clientBooking.service";
 
+function useClientBookingResource(loader) {
 
+    const resource = useBookingResource(loader);
+
+    const retryRef = useRef(resource.retry);
+
+    const lastRefresh = useRef(Date.now());
+
+
+    useEffect(() => {
+
+        retryRef.current = resource.retry;
+
+    }, [resource.retry]);
+
+
+    useEffect(() => {
+
+        function refreshOnFocus() {
+
+            if (
+                document.visibilityState !== "visible"
+            ) {
+
+                return;
+
+            }
+
+            const now = Date.now();
+
+            if (now - lastRefresh.current < 15000) {
+
+                return;
+
+            }
+
+            lastRefresh.current = now;
+
+            retryRef.current();
+
+        }
+
+        window.addEventListener(
+            "focus",
+            refreshOnFocus
+        );
+
+        document.addEventListener(
+            "visibilitychange",
+            refreshOnFocus
+        );
+
+        return () => {
+
+            window.removeEventListener(
+                "focus",
+                refreshOnFocus
+            );
+
+            document.removeEventListener(
+                "visibilitychange",
+                refreshOnFocus
+            );
+
+        };
+
+    }, []);
+
+
+    return resource;
+
+}
 export function useClientBookings(filters) {
 
     const {
@@ -34,7 +106,7 @@ export function useClientBookings(filters) {
         [page, limit, status, search, sort]
     );
 
-    return useBookingResource(loader);
+    return useClientBookingResource(loader);
 
 }
 
@@ -46,7 +118,7 @@ export function useClientBooking(reference) {
         [reference]
     );
 
-    return useBookingResource(loader);
+    return useClientBookingResource(loader);
 
 }
 
