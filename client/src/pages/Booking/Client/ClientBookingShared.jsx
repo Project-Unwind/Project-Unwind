@@ -15,7 +15,7 @@ export const REQUEST_PATH =
 export const STATUS_LABELS = {
     requested: "Requested",
     under_review: "Under review",
-    negotiating: "Negotiating",
+    negotiating: "Accepted — Awaiting quotation",
     awaiting_confirmation: "Awaiting confirmation",
     awaiting_payment: "Awaiting payment",
     confirmed: "Confirmed",
