@@ -453,7 +453,10 @@ export async function findClientBooking(
             b.venue_facilities,
             b.logistics_notes,
             b.acknowledged_at,
-            b.cancelled_at
+b.cancelled_at,
+b.rejection_reason_code,
+b.rejection_explanation,
+b.rejected_at
 
         FROM public.booking_requests b
 
