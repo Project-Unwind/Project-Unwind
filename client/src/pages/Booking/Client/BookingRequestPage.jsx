@@ -133,7 +133,7 @@ function BookingForm({ expertId, expert, availability, config }) {
         if (step === 4 && !data.preferredSlot) {
 
             setValidationError(
-                "Select a primary workshop slot."
+                "Select your preferred workshop slot."
             );
 
             return;
