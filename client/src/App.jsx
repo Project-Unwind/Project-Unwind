@@ -311,7 +311,9 @@ const AdminDashboardPage =
       "./pages/admin/adminDashboardPage"
     )
   );
-
+const AdminBookingFinancePage = lazy(() =>
+    import("./pages/admin/AdminBookingFinancePage")
+);
 const AdminAnalyticsPage =
   lazy(() =>
     import(
@@ -973,7 +975,10 @@ function App() {
     <AdminAnalyticsPage />
   }
 />
-
+<Route
+    path="booking-finance"
+    element={<AdminBookingFinancePage />}
+/>
 <Route
   path="monitoring"
   element={
