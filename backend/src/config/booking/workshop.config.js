@@ -32,21 +32,31 @@ export const WORKSHOP_CONFIG = Object.freeze({
     ]),
 
     // Indicative pricing in paise
-    pricing: Object.freeze({
+    // Fixed workshop pricing in paise
+pricing: Object.freeze({
 
-        currency: "INR",
+    currency: "INR",
 
-        quotationRequired: true,
+    quotationRequired: false,
 
-        // NGO: Starting from ₹100 per workshop
-        ngoStartingPricePaise: 10000,
+    ngoStartingPricePaise: 10000,
 
-        // Other organizations: ₹500 per workshop
-        standardPricePaise: 50000,
+    standardPricePaise: 50000,
 
-        pricingUnit: "per_workshop"
+    pricingUnit: "per_workshop",
 
-    }),
+    advancePercent: 30,
+
+    balancePercent: 70,
+
+    expertSharePercent: 80,
+
+    unwindSharePercent: 20
+
+}),
+
+// Temporary reservation period
+paymentDeadlineHours: 24,
 
     // Minimum three days' advance notice
     minimumAdvanceHours: 72,
@@ -75,6 +85,8 @@ export const WORKSHOP_CONFIG = Object.freeze({
 
 export const BLOCKING_BOOKING_STATUSES =
     Object.freeze([
+        "awaiting_confirmation",
+        "awaiting_payment",
         "confirmed",
         "in_progress",
         "completed",
@@ -102,9 +114,11 @@ export const PENDING_BOOKING_STATUSES =
 
 export const BOOKING_STATUSES =
     Object.freeze([
-        ...PENDING_BOOKING_STATUSES,
-        ...BLOCKING_BOOKING_STATUSES,
-        "cancelled",
-        "expired",
-        "rejected"
+        ...new Set([
+            ...PENDING_BOOKING_STATUSES,
+            ...BLOCKING_BOOKING_STATUSES,
+            "cancelled",
+            "expired",
+            "rejected"
+        ])
     ]);
