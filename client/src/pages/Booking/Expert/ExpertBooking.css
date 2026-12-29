@@ -711,3 +711,153 @@
     }
 
 }
+
+/* ============================================
+   M9 — TEMPORARY WORKSHOP RESERVATIONS
+   ============================================ */
+
+.eb-calendar-reserved {
+    background: rgba(217, 119, 6, 0.10);
+    border-color: rgba(217, 119, 6, 0.40);
+}
+
+.eb-calendar-dot.eb-reserved-dot {
+    background: #d97706;
+}
+
+.eb-calendar-legend .eb-legend-reserved {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #d97706;
+}
+
+/* ========================================
+   M11 — EXPERT WORKSHOP EXECUTION
+======================================== */
+
+.eb-execution-panel {
+    display: grid;
+    gap: 24px;
+}
+
+.eb-execution-finances {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.eb-execution-finances > div {
+    display: grid;
+    gap: 10px;
+    padding: 18px;
+    border: 1px solid var(--border, #d1d5db);
+    border-radius: 12px;
+}
+
+.eb-execution-finances span {
+    color: var(--text-muted, #737373);
+    font-size: 0.85rem;
+}
+
+.eb-execution-finances strong {
+    font-size: 1.5rem;
+}
+
+.eb-execution-steps {
+    display: grid;
+    gap: 14px;
+}
+
+.eb-execution-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 18px;
+    border: 1px solid var(--border, #d1d5db);
+    border-radius: 12px;
+}
+
+.eb-execution-number {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--border, #d1d5db);
+    border-radius: 50%;
+    font-weight: 700;
+}
+
+.eb-execution-step.is-complete .eb-execution-number {
+    background: #15803d;
+    border-color: #15803d;
+    color: white;
+}
+
+.eb-execution-content {
+    display: grid;
+    gap: 10px;
+    flex: 1;
+    min-width: 0;
+}
+
+.eb-execution-content p {
+    margin: 0;
+    color: var(--text-muted, #737373);
+}
+
+.eb-execution-content small {
+    color: var(--text-muted, #737373);
+}
+
+.eb-execution-content button {
+    justify-self: start;
+}
+
+.eb-execution-panel button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.eb-execution-checkbox {
+    display: flex !important;
+    align-items: flex-start;
+    gap: 12px;
+    line-height: 1.6;
+}
+
+.eb-execution-checkbox input {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    margin-top: 4px;
+}
+
+.eb-execution-settlement {
+    padding: 18px;
+    border: 1px solid var(--border, #d1d5db);
+    border-radius: 12px;
+}
+
+.eb-execution-settlement p {
+    margin: 8px 0 0;
+}
+
+@media (max-width: 640px) {
+
+    .eb-execution-finances {
+        grid-template-columns: 1fr;
+    }
+
+    .eb-execution-step {
+        padding: 14px;
+        gap: 10px;
+    }
+
+    .eb-execution-content button {
+        width: 100%;
+    }
+
+}
