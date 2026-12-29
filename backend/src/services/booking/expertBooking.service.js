@@ -4,7 +4,9 @@ import AppError from "../../utils/AppError.js";
 
 import * as model
     from "../../models/booking/expertBooking.model.js";
-
+import {
+    WORKSHOP_CONFIG
+} from "../../config/booking/workshop.config.js";
 import {
     insertStatusEvent
 } from "../../models/booking/clientBooking.model.js";
@@ -14,6 +16,9 @@ import {
 import {
     getProposedSlotAvailability
 } from "../../models/booking/expertAvailability.model.js";
+import {
+    enqueueClientAcceptanceEmail
+} from "../../models/booking/bookingEmailOutbox.model.js";
 
 
 // ============================================
@@ -207,9 +212,11 @@ export async function getBookingDetails(
 
                     canAccept:
                         booking.status === "under_review" &&
-                        proposedSlots.some(
-                            slot => slot.available
-                        ),
+                       proposedSlots.some(
+    slot =>
+        Number(slot.preference_order) === 0 &&
+        slot.available
+),
 
                     canReject:
     ["requested", "under_review"].includes(
@@ -256,11 +263,11 @@ async function performAction(
             reason: "Expert started reviewing request"
         },
 
-        accept: {
-            previousStatus: "under_review",
-            nextStatus: "negotiating",
-            reason: "Expert accepted request for negotiation"
-        },
+      accept: {
+    previousStatus: "under_review",
+    nextStatus: "awaiting_confirmation",
+    reason: "Expert accepted workshop at fixed price"
+},
 
         reject: {
             previousStatus: "under_review",
@@ -336,14 +343,16 @@ if (
                     );
 
                 if (
-                    !slots.some(
-                        slot => slot.available
-                    )
+                   !slots.some(
+    slot =>
+        Number(slot.preference_order) === 0 &&
+        slot.available
+)
                 ) {
 
                     return {
                         error:
-                            "None of the proposed schedules remain available",
+                            "The requested workshop schedule is no longer available",
                         statusCode: 409
                     };
 
@@ -352,39 +361,63 @@ if (
             }
 
             const updated =
-                await model.transitionExpertBooking(
-                    db,
-                    {
 
-                        expertId: expert.expertId,
+    action === "accept"
 
-                        reference,
+        ? await model.acceptFixedPriceBooking(
+            db,
+            {
 
-                        previousStatus:
-    booking.status,
+                expertId: expert.expertId,
 
-                        nextStatus:
-                            transition.nextStatus,
+                reference,
 
-                        reasonCode:
-                            rejection.reasonCode ?? null,
+                deadlineHours:
+                    WORKSHOP_CONFIG.paymentDeadlineHours
 
-                        explanation:
-                            rejection.explanation ?? null
+            }
+        )
 
-                    }
-                );
+        : await model.transitionExpertBooking(
+            db,
+            {
+
+                expertId: expert.expertId,
+
+                reference,
+
+                previousStatus:
+                    booking.status,
+
+                nextStatus:
+                    transition.nextStatus,
+
+                reasonCode:
+                    rejection.reasonCode ?? null,
+
+                explanation:
+                    rejection.explanation ?? null
+
+            }
+        );
 
             if (!updated) {
 
                 return {
                     error:
-                        "Booking status changed. Refresh and try again.",
+                        "Booking status or availability changed. Refresh and try again.",
                     statusCode: 409
                 };
 
             }
+if (action === "accept") {
 
+    await enqueueClientAcceptanceEmail(
+        db,
+        updated.booking_id
+    );
+
+}
             await insertStatusEvent(
                 db,
                 {
@@ -406,16 +439,43 @@ if (
                 }
             );
 
-            return {
+           return {
 
-                bookingReference:
-                    updated.booking_reference,
+    bookingReference:
+        updated.booking_reference,
 
-                status: updated.status,
+    status: updated.status,
 
-                updatedAt: updated.updated_at
+    updatedAt: updated.updated_at,
 
-            };
+    ...(action === "accept" ? {
+
+        finalPricePaise:
+            Number(updated.final_price_paise),
+
+        advanceAmountPaise:
+            Math.round(
+                Number(updated.final_price_paise)
+                * WORKSHOP_CONFIG.pricing.advancePercent
+                / 100
+            ),
+
+        balanceAmountPaise:
+            Math.round(
+                Number(updated.final_price_paise)
+                * WORKSHOP_CONFIG.pricing.balancePercent
+                / 100
+            ),
+
+        expertAcceptedAt:
+            updated.expert_accepted_at,
+
+        paymentDeadlineAt:
+            updated.payment_deadline_at
+
+    } : {})
+
+};
 
         }
     );
@@ -480,7 +540,10 @@ export async function getCalendar(expert, month) {
     return withExpertTransaction(
         expert,
         async db => {
-
+await model.expireExpertRequests(
+    db,
+    expert.expertId
+);
             const workshops =
                 await model.getExpertCalendar(
                     db,
