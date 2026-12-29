@@ -62,11 +62,12 @@ export async function claimNextBookingEmail(
 
         WHERE o.outbox_id = c.outbox_id
 
-        RETURNING
-            o.outbox_id,
-            o.booking_id,
-            o.claim_token,
-            o.attempt_count
+RETURNING
+    o.outbox_id,
+    o.booking_id,
+    o.event_type,
+    o.claim_token,
+    o.attempt_count
     `);
 
     return rows[0] || null;
@@ -283,5 +284,121 @@ export async function recoverInterruptedBookingEmails(
               clock_timestamp()
               - INTERVAL '10 minutes'
     `);
+
+}
+
+export async function enqueueClientAcceptanceEmail(
+    db,
+    bookingId
+) {
+
+    await db.query(`
+
+        INSERT INTO public.booking_email_outbox (
+
+            booking_id,
+
+            event_type
+
+        )
+
+        VALUES (
+
+            $1,
+
+            'client_expert_accepted'
+
+        )
+
+        ON CONFLICT (
+
+            booking_id,
+
+            event_type
+
+        )
+
+        DO NOTHING
+
+    `, [bookingId]);
+
+}
+
+export async function getClientAcceptanceEmailRecipient(
+    bookingId,
+    db = pool
+) {
+
+    const { rows } = await db.query(`
+
+        SELECT
+
+            b.booking_reference,
+
+            b.organization_name,
+
+            b.contact_name,
+
+            b.workshop_topic,
+
+            b.organization_type,
+
+            b.starts_at,
+
+            b.ends_at,
+
+            b.final_price_paise,
+
+            b.advance_percent,
+
+            b.payment_deadline_at,
+
+            e.display_name AS expert_name,
+
+            u.user_id,
+
+            u.email
+
+        FROM public.booking_requests b
+
+        JOIN public.booking_experts e
+
+            ON e.expert_id = b.expert_id
+
+        JOIN public.users u
+
+            ON u.user_id = b.client_user_id
+
+        WHERE b.booking_id = $1
+
+          AND b.status IN (
+
+              'awaiting_confirmation',
+
+              'awaiting_payment'
+
+          )
+
+          AND b.payment_deadline_at
+              > clock_timestamp()
+
+          AND b.expires_at
+              > clock_timestamp()
+
+          AND b.final_price_paise IS NOT NULL
+
+          AND e.onboarding_status = 'active'
+
+          AND u.account_status = 'active'
+
+          AND u.email_verified = TRUE
+
+          AND u.role IN ('user', 'admin')
+
+        LIMIT 1
+
+    `, [bookingId]);
+
+    return rows[0] ?? null;
 
 }
