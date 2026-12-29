@@ -192,3 +192,87 @@ export async function getExpertCalendar(month, signal) {
     return response.data.data;
 
 }
+
+// ============================================
+// M11 — WORKSHOP EXECUTION
+// ============================================
+
+export async function markExpertArrival(reference) {
+
+    const response = await expertApi.post(
+
+        `${requestPath(reference)}/arrive`,
+
+        {}
+
+    );
+
+    return response.data.data;
+
+}
+
+
+export async function acknowledgeExpertBalance(
+    reference,
+    payload
+) {
+
+    const response = await expertApi.post(
+
+        `${requestPath(reference)}/balance`,
+
+        payload
+
+    );
+
+    return response.data.data;
+
+}
+
+
+export async function startExpertWorkshop(reference) {
+
+    const response = await expertApi.post(
+
+        `${requestPath(reference)}/start`,
+
+        {}
+
+    );
+
+    return response.data.data;
+
+}
+
+
+export async function completeExpertWorkshop(reference) {
+
+    const response = await expertApi.post(
+
+        `${requestPath(reference)}/complete`,
+
+        {}
+
+    );
+
+    return response.data.data;
+
+}
+
+
+export async function cancelExpertBooking(
+    reference,
+    payload
+) {
+
+    const response = await expertApi.post(
+
+        `${requestPath(reference)}/cancel`,
+
+        payload
+
+    );
+
+    return response.data.data;
+
+}
