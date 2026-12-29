@@ -32,7 +32,14 @@ const WEEKDAYS = [
     "Fri", "Sat", "Sun"
 ];
 
+const RESERVED_STATUSES = [
+    "awaiting_confirmation",
+    "awaiting_payment"
+];
 
+function isTemporaryReservation(workshop) {
+    return RESERVED_STATUSES.includes(workshop.status);
+}
 function getMonthDays(month) {
 
     const [year, number] = month.split("-").map(Number);
@@ -163,7 +170,7 @@ export default function ExpertWorkshopCalendar() {
 
             <BookingPageHeader
                 title="Workshop calendar"
-                description="View scheduled workshops and blocked dates in one place."
+                description="View temporary reservations, scheduled workshops and blocked dates."
                 onRefresh={resource.retry}
                 loading={resource.loading}
             />
@@ -254,6 +261,14 @@ export default function ExpertWorkshopCalendar() {
                                 const blocked =
                                     getDayBlocks(day.date);
 
+                                    const reserved = scheduled.some(
+    isTemporaryReservation
+);
+
+const confirmed = scheduled.some(
+    workshop => !isTemporaryReservation(workshop)
+);
+
                                 const classes = [
                                     "eb-calendar-day",
 
@@ -265,9 +280,13 @@ export default function ExpertWorkshopCalendar() {
                                         ? "eb-calendar-blocked"
                                         : "",
 
-                                    scheduled.length
-                                        ? "eb-calendar-workshop"
-                                        : "",
+                                   reserved
+    ? "eb-calendar-reserved"
+    : "",
+
+confirmed
+    ? "eb-calendar-workshop"
+    : "",
 
                                     selectedDate === day.date
                                         ? "eb-calendar-selected"
@@ -289,6 +308,7 @@ export default function ExpertWorkshopCalendar() {
                                         aria-label={
                                             `${day.date}, ` +
                                             `${scheduled.length} workshops` +
+(reserved ? ", temporarily reserved" : "") +
                                             (blocked.length
                                                 ? ", blocked"
                                                 : "")
@@ -300,9 +320,19 @@ export default function ExpertWorkshopCalendar() {
 
                                         <strong>{day.day}</strong>
 
-                                        {scheduled.length > 0 && (
-                                            <span className="eb-calendar-dot" />
-                                        )}
+                                     {reserved && (
+    <span
+        className="eb-calendar-dot eb-reserved-dot"
+        aria-label="Temporarily reserved"
+    />
+)}
+
+{confirmed && (
+    <span
+        className="eb-calendar-dot"
+        aria-label="Scheduled workshop"
+    />
+)}
 
                                         {blocked.length > 0 && (
                                             <small>Blocked</small>
@@ -326,7 +356,10 @@ export default function ExpertWorkshopCalendar() {
                                 <i className="eb-legend-blocked" />
                                 Blocked date
                             </span>
-
+<span>
+    <i className="eb-legend-reserved" />
+    Temporarily reserved
+</span>
                             <span>
                                 <i className="eb-legend-weekend" />
                                 Weekend
