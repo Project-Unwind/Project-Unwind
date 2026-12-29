@@ -135,7 +135,8 @@ import expertOnboardingRoutes
 
 import adminExpertProfileRoutes
     from "./routes/booking/adminExpertProfile.routes.js";
-
+import adminBookingPaymentRoutes
+    from "./routes/booking/adminBookingPayment.routes.js";
 import publicExpertProfileRoutes
     from "./routes/booking/publicExpertProfile.routes.js";
 
@@ -724,7 +725,13 @@ app.use(
         adminExpertProfileRoutes
     )
 );
-
+app.use(
+    "/api/admin/booking/payments",
+    ...monitoredRouter(
+        "/api/admin/booking/payments",
+        adminBookingPaymentRoutes
+    )
+);
 app.use(
     "/api/admin/booking",
     ...monitoredRouter(
