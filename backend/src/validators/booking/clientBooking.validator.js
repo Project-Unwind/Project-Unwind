@@ -1,5 +1,7 @@
 import { z } from "zod";
-
+import {
+    BOOKING_POLICY_VERSION
+} from "../../config/booking/bookingPolicy.config.js";
 import {
     WORKSHOP_CONFIG,
     BOOKING_STATUSES
@@ -207,3 +209,36 @@ export const bookingListSchema = z.object({
 
 export const withdrawBookingSchema =
     z.object({}).strict();
+
+
+    export const confirmBookingSchema = z.object({
+
+    policyVersion: z.literal(
+        BOOKING_POLICY_VERSION
+    ),
+
+    consents: z.object({
+
+        workshop_details: z.literal(true),
+
+        payment_terms: z.literal(true),
+
+        cancellation_policy: z.literal(true),
+
+        booking_terms: z.literal(true),
+
+        wellness_consent: z.literal(true)
+
+    }).strict()
+
+}).strict();
+
+export const submitAdvancePaymentSchema = z.object({
+
+    paymentReference: z.string()
+        .trim()
+        .regex(/^[0-9]{12}$/),
+
+    idempotencyKey: z.string().uuid()
+
+}).strict();
