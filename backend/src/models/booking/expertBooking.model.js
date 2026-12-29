@@ -16,6 +16,16 @@ const SUMMARY_COLUMNS = `
     b.status,
     b.indicative_price_paise,
     b.final_price_paise,
+    b.expert_accepted_at,
+    b.payment_deadline_at,
+    b.payment_review_started_at,
+    b.expert_arrived_at,
+    b.balance_received_at,
+    b.workshop_started_at,
+    b.confirmed_at,
+    b.completed_at,
+    b.cancelled_at,
+    b.advance_percent,
     b.currency,
     b.expires_at,
     b.created_at,
@@ -75,8 +85,22 @@ export async function expireExpertRequests(db, expertId) {
             WHERE expert_id = $1
 
               AND status = ANY($2::VARCHAR[])
+              AND payment_review_started_at IS NULL
 
-              AND expires_at <= clock_timestamp()
+              AND (
+    expires_at <= clock_timestamp()
+
+    OR (
+        status IN (
+            'awaiting_confirmation',
+            'awaiting_payment'
+        )
+
+        AND payment_deadline_at IS NOT NULL
+
+        AND payment_deadline_at <= clock_timestamp()
+    )
+)
 
             FOR UPDATE
 
@@ -111,7 +135,14 @@ export async function expireExpertRequests(db, expertId) {
             'system',
             previous_status,
             'expired',
-            'Latest proposed workshop start time passed'
+CASE
+    WHEN previous_status IN (
+        'awaiting_confirmation',
+        'awaiting_payment'
+    )
+    THEN 'Booking confirmation or payment deadline passed'
+    ELSE 'Latest proposed workshop start time passed'
+END
 
         FROM expired
     `, [
@@ -145,8 +176,16 @@ export async function getExpertBookingMetrics(
             )::INTEGER AS under_review,
 
             COUNT(*) FILTER (
-                WHERE status = 'negotiating'
-            )::INTEGER AS negotiating,
+    WHERE status = 'negotiating'
+)::INTEGER AS negotiating,
+
+COUNT(*) FILTER (
+    WHERE status = 'awaiting_confirmation'
+)::INTEGER AS awaiting_confirmation,
+
+COUNT(*) FILTER (
+    WHERE status = 'awaiting_payment'
+)::INTEGER AS awaiting_payment,
 
             COUNT(*) FILTER (
                 WHERE status = 'confirmed'
@@ -322,9 +361,8 @@ export async function findExpertBooking(
             b.logistics_notes,
             b.acknowledged_at,
             b.rejection_reason_code,
-            b.rejection_explanation,
-            b.rejected_at,
-            b.cancelled_at
+           b.rejection_explanation,
+b.rejected_at
 
         FROM public.booking_requests b
 
@@ -489,13 +527,13 @@ export async function getExpertCalendar(
             SELECT
 
                 (
-                    ($2 || '-01')::DATE::TIMESTAMP
+                    ($2::TEXT || '-01')::DATE::TIMESTAMP
                     AT TIME ZONE 'Asia/Kolkata'
                 ) AS starts_at,
 
                 (
                     (
-                        ($2 || '-01')::DATE
+                        ($2::TEXT || '-01')::DATE
                         + INTERVAL '1 month'
                     ) AT TIME ZONE 'Asia/Kolkata'
                 ) AS ends_at
@@ -524,12 +562,14 @@ export async function getExpertCalendar(
 
         WHERE b.expert_id = $1
 
-          AND b.status IN (
-              'confirmed',
-              'in_progress',
-              'completed',
-              'reschedule_requested'
-          )
+         AND b.status IN (
+    'awaiting_confirmation',
+    'awaiting_payment',
+    'confirmed',
+    'in_progress',
+    'completed',
+    'reschedule_requested'
+)
 
           AND b.starts_at < m.ends_at
 
@@ -543,5 +583,136 @@ export async function getExpertCalendar(
     ]);
 
     return rows;
+
+}
+
+// ============================================
+// M9 — FIXED PRICE BOOKING ACCEPTANCE
+// ============================================
+
+export async function acceptFixedPriceBooking(
+    db,
+    {
+        expertId,
+        reference,
+        deadlineHours
+    }
+) {
+
+    const { rows } = await db.query(`
+
+        WITH acceptance_time AS (
+
+            SELECT clock_timestamp() AS accepted_at
+
+        )
+
+        UPDATE public.booking_requests b
+
+        SET
+
+            status = 'awaiting_confirmation',
+
+            final_price_paise = CASE
+
+                WHEN b.organization_type = 'ngo'
+                    THEN 10000
+
+                ELSE 50000
+
+            END,
+
+            expert_accepted_at = t.accepted_at,
+
+            payment_deadline_at = LEAST(
+
+                t.accepted_at
+                    + make_interval(
+                        hours => $3::INTEGER
+                    ),
+
+                b.starts_at,
+
+                b.expires_at
+
+            ),
+
+            updated_at = t.accepted_at
+
+        FROM acceptance_time t
+
+        WHERE b.expert_id = $1::UUID
+
+          AND b.booking_reference = $2::VARCHAR
+
+          AND b.status = 'under_review'
+
+          AND b.expires_at > t.accepted_at
+
+          AND b.starts_at > t.accepted_at
+
+          AND NOT EXISTS (
+
+              SELECT 1
+
+              FROM public.booking_requests existing
+
+              WHERE existing.expert_id = b.expert_id
+
+                AND existing.booking_id <> b.booking_id
+
+                AND (
+                    existing.starts_at
+                    AT TIME ZONE 'Asia/Kolkata'
+                )::DATE = (
+                    b.starts_at
+                    AT TIME ZONE 'Asia/Kolkata'
+                )::DATE
+
+                AND (
+
+                    existing.status IN (
+                        'confirmed',
+                        'in_progress',
+                        'completed',
+                        'reschedule_requested'
+                    )
+
+                   OR existing.status IN (
+    'awaiting_confirmation',
+    'awaiting_payment'
+)
+
+                )
+
+          )
+
+        RETURNING
+
+            b.booking_id,
+
+            b.booking_reference,
+
+            b.status,
+
+            b.final_price_paise,
+
+            b.expert_accepted_at,
+
+            b.payment_deadline_at,
+
+            b.updated_at
+
+    `, [
+
+        expertId,
+
+        reference,
+
+        deadlineHours
+
+    ]);
+
+    return rows[0] ?? null;
 
 }
