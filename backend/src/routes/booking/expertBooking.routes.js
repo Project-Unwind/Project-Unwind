@@ -3,11 +3,17 @@ import express from "express";
 import rateLimit from "express-rate-limit";
 
 import AppError from "../../utils/AppError.js";
+import * as cancellationService
+    from "../../services/booking/bookingCancellation.service.js";
 
+import {
+    expertCancellationSchema
+} from "../../validators/booking/bookingCancellation.validator.js";
 import {
     authenticateExpert
 } from "../../middleware/booking/authenticateExpert.js";
-
+import * as execution
+    from "../../services/booking/bookingExecution.service.js";
 import {
     protectExpertOrigin
 } from "../../middleware/booking/protectExpertOrigin.js";
@@ -433,4 +439,156 @@ router.get(
     })
 );
 
+
+// ============================================
+// WORKSHOP EXECUTION
+// ============================================
+
+router.post(
+
+    "/requests/:reference/arrive",
+
+    protectExpertOrigin,
+
+    writeLimiter,
+
+    endpoint(req => {
+
+        rejectQuery(req);
+
+        emptyBody(req);
+
+        return execution.arriveAtVenue(
+            req.expert,
+            referenceFrom(req)
+        );
+
+    })
+
+);
+
+
+router.post(
+
+    "/requests/:reference/balance",
+
+    protectExpertOrigin,
+
+    writeLimiter,
+
+    endpoint(req => {
+
+        rejectQuery(req);
+
+        const input = validate(
+
+            validator.acknowledgeBalanceSchema,
+
+            req.body,
+
+            "Invalid balance payment information"
+
+        );
+
+        return execution.acknowledgeBalance(
+
+            req.expert,
+
+            referenceFrom(req),
+
+            input
+
+        );
+
+    })
+
+);
+
+
+router.post(
+
+    "/requests/:reference/start",
+
+    protectExpertOrigin,
+
+    writeLimiter,
+
+    endpoint(req => {
+
+        rejectQuery(req);
+
+        emptyBody(req);
+
+        return execution.beginWorkshop(
+            req.expert,
+            referenceFrom(req)
+        );
+
+    })
+
+);
+
+
+router.post(
+
+    "/requests/:reference/complete",
+
+    protectExpertOrigin,
+
+    writeLimiter,
+
+    endpoint(req => {
+
+        rejectQuery(req);
+
+        emptyBody(req);
+
+        return execution.finishWorkshop(
+            req.expert,
+            referenceFrom(req)
+        );
+
+    })
+
+);
+
+// ============================================
+// EXPERT BOOKING CANCELLATION
+// ============================================
+
+router.post(
+
+    "/requests/:reference/cancel",
+
+    protectExpertOrigin,
+
+    writeLimiter,
+
+    endpoint(req => {
+
+        rejectQuery(req);
+
+        const input = validate(
+
+            expertCancellationSchema,
+
+            req.body,
+
+            "Invalid cancellation information"
+
+        );
+
+        return cancellationService.cancelExpertBooking(
+
+            req.expert,
+
+            referenceFrom(req),
+
+            input
+
+        );
+
+    })
+
+);
 export default router;
