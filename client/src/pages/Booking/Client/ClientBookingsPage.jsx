@@ -214,7 +214,7 @@ export default function ClientBookingsPage() {
                             <p>
                                 {booking.final_price_paise != null
                                     ? "Final price: "
-                                    : "Indicative starting price: "}
+                                    : "Workshop fee: "}
 
                                 {formatPrice(
                                     booking.final_price_paise ??
