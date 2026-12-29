@@ -6,7 +6,9 @@ import * as model
 import {
     withExpertTransaction
 } from "./expertBooking.service.js";
-
+import {
+    expireExpertRequests
+} from "../../models/booking/expertBooking.model.js";
 import {
     WORKSHOP_CONFIG
 } from "../../config/booking/workshop.config.js";
@@ -49,7 +51,10 @@ export async function createUnavailability(
     return withExpertTransaction(
         expert,
         async db => {
-
+await expireExpertRequests(
+    db,
+    expert.expertId
+);
             const inspection =
                 await model.inspectUnavailabilityRange(
                     db,
