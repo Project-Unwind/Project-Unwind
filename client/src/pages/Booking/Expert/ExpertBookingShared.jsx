@@ -18,9 +18,9 @@ export const EXPERT_BOOKINGS_PATH =
 export const STATUS_LABELS = Object.freeze({
     requested: "New request",
     under_review: "Under review",
-    negotiating: "Accepted — Awaiting quotation",
-    awaiting_confirmation: "Awaiting confirmation",
-    awaiting_payment: "Awaiting payment",
+   negotiating: "Legacy booking request",
+awaiting_confirmation: "Awaiting client confirmation",
+awaiting_payment: "Awaiting advance payment",
     confirmed: "Confirmed",
     in_progress: "In progress",
     completed: "Completed",
@@ -64,7 +64,7 @@ export function formatBookingDate(value) {
 
 export function formatBookingPrice(paise) {
     if (paise == null) {
-        return "Quotation pending";
+        return "Not available";
     }
 
     return new Intl.NumberFormat("en-IN", {
