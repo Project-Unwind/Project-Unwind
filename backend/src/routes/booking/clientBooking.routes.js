@@ -1,12 +1,24 @@
 import express from "express";
 import rateLimit from "express-rate-limit";
-
+import {
+    downloadClientReceipt
+} from "../../services/booking/bookingReceipt.service.js";
 import AppError from "../../utils/AppError.js";
-
+import {
+    paymentProofUpload
+} from "../../middleware/booking/paymentProofUpload.js";
+import { readFile } from "node:fs/promises";
+import * as paymentService
+    from "../../services/booking/bookingPayment.service.js";
 import {
     authenticate
 } from "../../middleware/authenticate.js";
+import * as cancellationService
+    from "../../services/booking/bookingCancellation.service.js";
 
+import {
+    clientCancellationSchema
+} from "../../validators/booking/bookingCancellation.validator.js";
 import {
     bookingPreAuthLimiter
 } from "../../middleware/rateLimiter.js";
@@ -286,6 +298,416 @@ router.post(
 
     }
 );
+router.post(
+    "/:reference/confirm",
+
+    writeLimiter,
+
+    async (req, res, next) => {
+
+        try {
+
+            rejectQueryParameters(req.query);
+
+            const reference = validate(
+                validator.bookingReferenceSchema,
+                req.params.reference,
+                "Invalid booking reference"
+            );
+
+            const input = validate(
+                validator.confirmBookingSchema,
+                req.body,
+                "All current booking policies must be accepted"
+            );
+
+            const result =
+                await service.confirmBooking(
+                    req.user.user_id,
+                    reference,
+                    input
+                );
+
+            return res.json({
+
+                status: "success",
+
+                data: result
+
+            });
+
+        } catch (error) {
+
+            handleError(error, next);
+
+        }
+
+    }
+);
 
 
+router.get(
+
+    "/:reference/payment",
+
+    readLimiter,
+
+    async (req, res, next) => {
+
+        try {
+
+            rejectQueryParameters(req.query);
+
+            const reference = validate(
+
+                validator.bookingReferenceSchema,
+
+                req.params.reference,
+
+                "Invalid booking reference"
+
+            );
+
+            const result =
+                await paymentService.getPaymentStatus(
+
+                    req.user.user_id,
+
+                    reference
+
+                );
+
+            return res.json({
+
+                status: "success",
+
+                data: result
+
+            });
+
+        } catch (error) {
+
+            handleError(error, next);
+
+        }
+
+    }
+
+);
+
+
+router.post(
+
+    "/:reference/payment",
+
+    writeLimiter,
+
+    paymentProofUpload,
+
+    async (req, res, next) => {
+
+        try {
+
+            rejectQueryParameters(req.query);
+
+            const reference = validate(
+
+                validator.bookingReferenceSchema,
+
+                req.params.reference,
+
+                "Invalid booking reference"
+
+            );
+
+            const input = validate(
+
+                validator.submitAdvancePaymentSchema,
+
+                req.body,
+
+                "Invalid payment transaction information"
+
+            );
+
+            const result =
+                await paymentService.submitAdvancePayment(
+
+                    req.user.user_id,
+
+                    reference,
+
+                    input,
+
+                    req.file,
+
+                    req.paymentProofMetadata
+
+                );
+
+            return res.status(
+
+                result.replayed ? 200 : 201
+
+            ).json({
+
+                status: "success",
+
+                data: result
+
+            });
+
+        } catch (error) {
+
+            handleError(error, next);
+
+        }
+
+    }
+
+);
+
+router.get(
+
+    "/:reference/payment/receipt",
+
+    readLimiter,
+
+    async (req, res, next) => {
+
+        try {
+
+            rejectQueryParameters(req.query);
+
+            const reference = validate(
+
+                validator.bookingReferenceSchema,
+
+                req.params.reference,
+
+                "Invalid booking reference"
+
+            );
+
+            const receipt =
+                await downloadClientReceipt(
+
+                    req.user.user_id,
+
+                    reference
+
+                );
+
+            res.setHeader(
+                "Cache-Control",
+                "private, no-store"
+            );
+
+            res.setHeader(
+                "Content-Type",
+                "application/pdf"
+            );
+
+            res.setHeader(
+                "X-Content-Type-Options",
+                "nosniff"
+            );
+
+            res.setHeader(
+                "Content-Length",
+                receipt.size
+            );
+
+            res.setHeader(
+                "Content-Disposition",
+                `attachment; filename="${receipt.filename}"`
+            );
+
+            return res.send(receipt.buffer);
+
+        } catch (error) {
+
+            handleError(error, next);
+
+        }
+
+    }
+
+);
+
+// ============================================
+// CLIENT BOOKING CANCELLATION
+// ============================================
+
+router.post(
+
+    "/:reference/cancel",
+
+    writeLimiter,
+
+    async (req, res, next) => {
+
+        try {
+
+            rejectQueryParameters(req.query);
+
+            const reference = validate(
+
+                validator.bookingReferenceSchema,
+
+                req.params.reference,
+
+                "Invalid booking reference"
+
+            );
+
+            const input = validate(
+
+                clientCancellationSchema,
+
+                req.body,
+
+                "Invalid cancellation information"
+
+            );
+
+            const result =
+                await cancellationService.cancelClientBooking(
+
+                    req.user.user_id,
+
+                    reference,
+
+                    input
+
+                );
+
+            return res.status(200).json({
+
+                status: "success",
+
+                data: result
+
+            });
+
+        } catch (error) {
+
+            handleError(error, next);
+
+        }
+
+    }
+
+);
+
+router.get(
+
+    "/:reference/payment/qr",
+
+    readLimiter,
+
+    async (req, res, next) => {
+
+        try {
+
+            rejectQueryParameters(req.query);
+
+            const reference = validate(
+
+                validator.bookingReferenceSchema,
+
+                req.params.reference,
+
+                "Invalid booking reference"
+
+            );
+
+            await paymentService.authorizePaymentQr(
+
+                req.user.user_id,
+
+                reference
+
+            );
+
+            let qr;
+
+            try {
+
+                qr = await readFile(
+
+                    new URL(
+                        "../../assets/booking/payment-qr.png",
+                        import.meta.url
+                    )
+
+                );
+
+            } catch (error) {
+
+                if (error.code === "ENOENT") {
+
+                    throw new AppError(
+                        "Payment QR is temporarily unavailable",
+                        503
+                    );
+
+                }
+
+                throw error;
+
+            }
+
+            const pngSignature = Buffer.from([
+                137, 80, 78, 71,
+                13, 10, 26, 10
+            ]);
+
+            if (
+
+                qr.length > 2 * 1024 * 1024 ||
+
+                !qr.subarray(0, 8)
+                    .equals(pngSignature)
+
+            ) {
+
+                throw new AppError(
+                    "Payment QR configuration is invalid",
+                    503
+                );
+
+            }
+
+            res.setHeader(
+                "Cache-Control",
+                "private, no-store"
+            );
+
+            res.setHeader(
+                "Content-Type",
+                "image/png"
+            );
+
+            res.setHeader(
+                "X-Content-Type-Options",
+                "nosniff"
+            );
+
+            res.setHeader(
+                "Content-Length",
+                qr.length
+            );
+
+            return res.send(qr);
+
+        } catch (error) {
+
+            handleError(error, next);
+
+        }
+
+    }
+
+);
 export default router;
