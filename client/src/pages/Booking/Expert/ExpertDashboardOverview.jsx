@@ -6,7 +6,7 @@ import {
     CheckCircle,
     Archive
 } from "lucide-react";
-
+import useBookingClock from "../../../hooks/booking/useBookingClock";
 import { Link } from "react-router-dom";
 
 import {
@@ -42,11 +42,16 @@ export default function ExpertDashboardOverview() {
     });
 
     const metrics = dashboard.data;
-
+const now = useBookingClock();
     const cards = [
         ["New requests", metrics?.requested, Inbox, "bookings"],
         ["Under review", metrics?.under_review, ClipboardList, "bookings"],
-        ["Negotiating", metrics?.negotiating, MessagesSquare, "active-bookings"],
+        [
+    "Awaiting confirmation",
+    metrics?.awaiting_confirmation,
+    MessagesSquare,
+    "active-bookings"
+],
         ["Upcoming workshops", metrics?.upcoming, CalendarCheck, "calendar"],
         ["Completed", metrics?.completed, CheckCircle, "history"],
         [
@@ -131,9 +136,9 @@ function DashboardSection({
     const bookings = (resource.data?.bookings ?? [])
         .filter(item =>
             !futureOnly ||
-            new Date(item.starts_at).getTime() > Date.now()
+           new Date(item.starts_at).getTime() > now
         );
-
+const now = useBookingClock();
     return (
         <section className="eb-panel">
 
