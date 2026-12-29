@@ -1,40 +1,178 @@
 import pool from "../../config/database.js";
 
 
+const PUBLIC_LIST_FIELDS = `
+    expert_id,
+    display_name,
+    professional_category,
+    professional_title,
+    specialization,
+    professional_summary,
+    years_of_experience,
+    country,
+    state,
+    city,
+    languages,
+    published_at
+`;
+
+
+const PUBLIC_DETAIL_FIELDS = `
+    ${PUBLIC_LIST_FIELDS},
+    profile_id,
+    biography,
+    qualifications,
+    credentials
+`;
+
+
 export async function listPublicExpertProfiles({
+
     page = 1,
-    limit = 20
-}, db = pool) {
+    limit = 20,
+    search,
+    category,
+    city,
+    language
 
-    const { rows } = await db.query(
-        `
-        SELECT *
+} = {}, db = pool) {
 
-        FROM public.booking_public_expert_profiles
+    const conditions = [];
+    const values = [];
 
-        ORDER BY published_at DESC, expert_id
+    const addValue = value => {
 
-        LIMIT $1 OFFSET $2
-        `,
-        [
-            limit,
-            (page - 1) * limit
-        ]
-    );
+        values.push(value);
 
-    const count = await db.query(
-        `
-        SELECT COUNT(*)::INTEGER AS total
+        return `$${values.length}`;
 
-        FROM public.booking_public_expert_profiles
-        `
-    );
+    };
+
+
+    if (search) {
+
+        const parameter = addValue(search);
+
+        conditions.push(`
+            (
+                STRPOS(
+                    LOWER(COALESCE(display_name, '')),
+                    LOWER(${parameter})
+                ) > 0
+
+                OR STRPOS(
+                    LOWER(COALESCE(professional_title, '')),
+                    LOWER(${parameter})
+                ) > 0
+
+                OR STRPOS(
+                    LOWER(COALESCE(specialization, '')),
+                    LOWER(${parameter})
+                ) > 0
+
+                OR STRPOS(
+                    LOWER(COALESCE(professional_summary, '')),
+                    LOWER(${parameter})
+                ) > 0
+            )
+        `);
+
+    }
+
+
+    if (category) {
+
+        conditions.push(`
+            LOWER(professional_category) =
+            LOWER(${addValue(category)})
+        `);
+
+    }
+
+
+    if (city) {
+
+        conditions.push(`
+            LOWER(city) =
+            LOWER(${addValue(city)})
+        `);
+
+    }
+
+
+    if (language) {
+
+        conditions.push(`
+            EXISTS (
+                SELECT 1
+                FROM jsonb_array_elements_text(
+                    CASE
+                        WHEN jsonb_typeof(languages) = 'array'
+                        THEN languages
+                        ELSE '[]'::jsonb
+                    END
+                ) AS lang(value)
+
+                WHERE LOWER(lang.value) =
+                    LOWER(${addValue(language)})
+            )
+        `);
+
+    }
+
+
+    const whereClause = conditions.length
+        ? `WHERE ${conditions.join(" AND ")}`
+        : "";
+
+
+    const limitParameter = `$${values.length + 1}`;
+
+    const offsetParameter = `$${values.length + 2}`;
+
+
+    const [result, count] = await Promise.all([
+
+        db.query(
+            `
+            SELECT ${PUBLIC_LIST_FIELDS}
+
+            FROM public.booking_public_expert_profiles
+
+            ${whereClause}
+
+            ORDER BY published_at DESC, expert_id
+
+            LIMIT ${limitParameter}
+            OFFSET ${offsetParameter}
+            `,
+            [
+                ...values,
+                limit,
+                (page - 1) * limit
+            ]
+        ),
+
+        db.query(
+            `
+            SELECT COUNT(*)::INTEGER AS total
+
+            FROM public.booking_public_expert_profiles
+
+            ${whereClause}
+            `,
+            values
+        )
+
+    ]);
+
 
     const total = count.rows[0].total;
 
+
     return {
 
-        experts: rows,
+        experts: result.rows,
 
         pagination: {
             page,
@@ -55,7 +193,7 @@ export async function findPublicExpertProfile(
 
     const { rows } = await db.query(
         `
-        SELECT *
+        SELECT ${PUBLIC_DETAIL_FIELDS}
 
         FROM public.booking_public_expert_profiles
 

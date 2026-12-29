@@ -258,7 +258,52 @@ The Unwind team supports good-faith security research that follows this policy. 
 <br/>
 
 ---
+## M7 — Client Booking Security
 
+### Authentication and Authorization
+
+- JWT access token authentication.
+- Current account eligibility checked against the database.
+- Active and verified accounts required.
+- Client ownership enforced in database queries.
+- Non-owned booking references return HTTP 404.
+
+### Request Integrity
+
+- Strict Zod validation.
+- Parameterized PostgreSQL queries.
+- Transactional booking creation.
+- Client-scoped UUID idempotency keys.
+- SHA-256 normalized payload fingerprints.
+- Conflicting idempotency payloads rejected.
+- Server-controlled indicative pricing.
+- Server-side availability validation.
+
+### Abuse Prevention
+
+- Pre-authentication IP rate limiting.
+- Authenticated per-user read and write rate limiting.
+- Maximum five active pending requests per client.
+- Existing global CSRF protection.
+- Conditional withdrawal and status transitions.
+
+### Privacy
+
+- Explicit response field selection.
+- No-store response headers.
+- No persistent browser storage of private booking form data.
+- HTTPS-only optional external URLs.
+- External venue URLs are not fetched by the backend.
+- Sanitized booking route error logging.
+- No medical history required for workshop booking.
+
+### Verification Limitations
+
+Authenticated ownership, idempotency, expiry and concurrency
+integration tests remain outstanding.
+
+No existing expert approval or provisioning controls were
+disabled to facilitate testing.
 <div align="center">
 
 ### 🌿 Security Is a Shared Responsibility

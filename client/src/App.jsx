@@ -252,7 +252,20 @@ const WellnessToolkit =
   );
 
 const BecomeExpertPage = lazy(() => import("./pages/Booking/BecomeExpertPage"));
+const BookingLandingPage =
+    lazy(() =>
+        import("./pages/Booking/Public/BookingLandingPage")
+    );
 
+const ExpertDirectoryPage =
+    lazy(() =>
+        import("./pages/Booking/Public/ExpertDirectoryPage")
+    );
+
+const PublicExpertProfilePage =
+    lazy(() =>
+        import("./pages/Booking/Public/PublicExpertProfilePage")
+    );
 const ExpertApplicationPage =
   lazy(() =>
     import(
@@ -266,7 +279,25 @@ const ExpertApplicationPage =
       "./pages/Booking/ExpertDashboardPage"
     )
   );
+const ClientBookingGuard = lazy(
+    () => import("./pages/Booking/Client/ClientBookingGuard")
+);
 
+const BookingRequestPage = lazy(
+    () => import("./pages/Booking/Client/BookingRequestPage")
+);
+
+const BookingRequestSuccess = lazy(
+    () => import("./pages/Booking/Client/BookingRequestSuccess")
+);
+
+const ClientBookingsPage = lazy(
+    () => import("./pages/Booking/Client/ClientBookingsPage")
+);
+
+const ClientBookingDetails = lazy(
+    () => import("./pages/Booking/Client/ClientBookingDetails")
+);
 
 /*
 |--------------------------------------------------------------------------
@@ -280,7 +311,9 @@ const AdminDashboardPage =
       "./pages/admin/adminDashboardPage"
     )
   );
-
+const AdminBookingFinancePage = lazy(() =>
+    import("./pages/admin/AdminBookingFinancePage")
+);
 const AdminAnalyticsPage =
   lazy(() =>
     import(
@@ -421,6 +454,44 @@ function App() {
         path="/"
         element={<LandingPage />}
       />
+      <Route
+    path="/book-a-session"
+    element={<BookingLandingPage />}
+/>
+
+<Route
+    path="/book-a-session/experts"
+    element={<ExpertDirectoryPage />}
+/>
+
+<Route
+    path="/book-a-session/experts/:expertId"
+    element={<PublicExpertProfilePage />}
+/>
+
+<Route element={<ClientBookingGuard />}>
+
+    <Route
+        path="/book-a-session/request/:expertId"
+        element={<BookingRequestPage />}
+    />
+
+    <Route
+        path="/book-a-session/request/success/:bookingReference"
+        element={<BookingRequestSuccess />}
+    />
+
+    <Route
+        path="/book-a-session/my-bookings"
+        element={<ClientBookingsPage />}
+    />
+
+    <Route
+        path="/book-a-session/my-bookings/:bookingReference"
+        element={<ClientBookingDetails />}
+    />
+
+</Route>
 <Route
   path="/notifications"
   element={
@@ -904,7 +975,10 @@ function App() {
     <AdminAnalyticsPage />
   }
 />
-
+<Route
+    path="booking-finance"
+    element={<AdminBookingFinancePage />}
+/>
 <Route
   path="monitoring"
   element={

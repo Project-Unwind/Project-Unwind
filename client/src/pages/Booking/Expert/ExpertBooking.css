@@ -1,0 +1,863 @@
+/* ==========================================
+   M8 — EXPERT BOOKING WORKSPACE
+========================================== */
+
+.eb-page {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    min-width: 0;
+    color: var(--text);
+}
+
+.eb-page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.eb-page-header h1 {
+    margin: 8px 0;
+    font-size: clamp(24px, 3vw, 34px);
+    letter-spacing: -0.8px;
+    font-weight: 650;
+}
+
+.eb-eyebrow {
+    color: var(--primary);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+}
+
+.eb-panel {
+    min-width: 0;
+    padding: 24px;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    background: var(--surface);
+    box-sizing: border-box;
+}
+
+.eb-panel h2,
+.eb-panel h3 {
+    margin: 0 0 12px;
+}
+
+.eb-metrics {
+    display: grid;
+    grid-template-columns:
+        repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+    gap: 16px;
+}
+
+.eb-metric {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 22px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--surface);
+}
+
+.eb-metric svg {
+    color: var(--primary);
+}
+
+.eb-metric strong {
+    font-size: 32px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+}
+
+.eb-metric span {
+    font-size: 13px;
+    color: var(--text-muted);
+}
+
+.eb-status {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    padding: 6px 11px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 650;
+    line-height: 1.5;
+}
+
+.eb-status-requested {
+    color: #3b82f6;
+    background: rgba(59, 130, 246, 0.10);
+}
+
+.eb-status-under_review,
+.eb-status-awaiting_confirmation,
+.eb-status-awaiting_payment,
+.eb-status-reschedule_requested {
+    color: #b7791f;
+    background: rgba(183, 121, 31, 0.10);
+}
+
+.eb-status-negotiating {
+    color: #8b5cf6;
+    background: rgba(139, 92, 246, 0.10);
+}
+
+.eb-status-confirmed,
+.eb-status-in_progress,
+.eb-status-completed {
+    color: var(--primary);
+    background: rgba(77, 146, 117, 0.12);
+}
+
+.eb-status-rejected,
+.eb-status-cancelled {
+    color: var(--danger, #dc2626);
+    background: rgba(220, 38, 38, 0.08);
+}
+
+.eb-status-expired {
+    color: var(--text-muted);
+}
+
+.eb-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 180px;
+    padding: 24px;
+    text-align: center;
+    border: 1px dashed var(--border);
+    border-radius: 14px;
+}
+
+.eb-empty svg {
+    color: var(--primary);
+    opacity: 0.65;
+}
+
+.eb-empty h3 {
+    margin: 0;
+}
+
+.eb-error {
+    display: flex;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid var(--danger, #dc2626);
+    border-radius: 12px;
+    color: var(--danger, #dc2626);
+}
+
+.eb-error > div {
+    flex: 1;
+    min-width: 150px;
+}
+
+.eb-error p {
+    margin-top: 6px;
+    overflow-wrap: anywhere;
+}
+
+.eb-loading {
+    display: grid;
+    gap: 14px;
+}
+
+.eb-skeleton {
+    height: 110px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    animation: eb-pulse 1.4s ease-in-out infinite;
+}
+
+.eb-records {
+    display: grid;
+    grid-template-columns:
+        repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+    gap: 20px;
+    margin: 0;
+}
+
+.eb-records > div {
+    min-width: 0;
+}
+
+.eb-records dt {
+    color: var(--text-muted);
+    font-size: 12px;
+    margin-bottom: 6px;
+}
+
+.eb-records dd {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.eb-details-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--primary);
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 13px;
+}
+
+.eb-details-link:hover {
+    text-decoration: underline;
+}
+
+.eb-spinning {
+    animation: eb-spin 1s linear infinite;
+}
+
+@keyframes eb-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes eb-pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 0.45;
+    }
+}
+
+@media (max-width: 600px) {
+    .eb-page {
+        gap: 16px;
+    }
+
+    .eb-panel,
+    .eb-metric {
+        padding: 16px;
+    }
+
+    .eb-metrics {
+        grid-template-columns:
+            repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .eb-records {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .eb-skeleton,
+    .eb-spinning {
+        animation: none;
+    }
+}
+
+/* ==========================================
+   M8 — LISTS, ACTIONS AND AVAILABILITY
+========================================== */
+
+.eb-metric-link {
+    text-decoration: none;
+    color: inherit;
+    transition: border-color 160ms, transform 160ms;
+}
+
+.eb-metric-link:hover {
+    border-color: var(--primary);
+    transform: translateY(-2px);
+}
+
+.eb-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-top: 16px;
+}
+
+.eb-list-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+
+.eb-list-row > div:first-child {
+    flex: 1;
+    min-width: 160px;
+    overflow-wrap: anywhere;
+}
+
+.eb-page p,
+.eb-page small {
+    color: var(--text-muted, var(--muted));
+    line-height: 1.6;
+}
+
+.eb-page input,
+.eb-page select,
+.eb-page textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    padding: 11px 13px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+}
+
+.eb-page input:focus,
+.eb-page select:focus,
+.eb-page textarea:focus {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+
+.eb-page button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.eb-page button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.eb-page .eb-primary-button {
+    background: #1f6f61;
+    border-color: #1f6f61;
+    color: #fff;
+}
+
+.eb-page .eb-danger-button {
+    background: #b91c1c;
+    border-color: #b91c1c;
+    color: #fff;
+}
+
+.eb-filters {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+.eb-filters > select {
+    width: auto;
+    max-width: 100%;
+}
+
+.eb-search {
+    display: flex;
+    flex: 1;
+    min-width: min(100%, 280px);
+    gap: 8px;
+}
+
+.eb-booking-card {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 20px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+}
+
+.eb-card-heading,
+.eb-card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 14px;
+}
+
+.eb-card-heading h3 {
+    margin: 8px 0;
+}
+
+.eb-card-information {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+}
+
+.eb-card-information span {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--text-muted, var(--muted));
+}
+
+.eb-card-footer {
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    font-size: 13px;
+}
+
+.eb-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 24px;
+    font-size: 13px;
+}
+
+.eb-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.eb-action-confirmation {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 20px;
+    margin-top: 20px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+
+.eb-action-confirmation label,
+.eb-form label {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.eb-form {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 18px;
+    max-width: 540px;
+}
+
+.eb-form > button {
+    align-self: flex-start;
+}
+
+.eb-timeline {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    margin: 24px 0 0 8px;
+    padding-left: 24px;
+    border-left: 2px solid var(--border);
+}
+
+.eb-timeline article {
+    position: relative;
+}
+
+.eb-timeline article::before {
+    content: "";
+    position: absolute;
+    left: -31px;
+    top: 5px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--primary);
+}
+
+.eb-timeline p {
+    margin: 5px 0;
+}
+
+.eb-available {
+    color: var(--primary);
+    font-weight: 600;
+    font-size: 13px;
+}
+
+.eb-unavailable {
+    color: var(--danger, #dc2626);
+    font-weight: 600;
+    font-size: 13px;
+}
+
+.eb-weekdays {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 8px;
+    margin: 20px 0;
+}
+
+.eb-weekdays > div {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 6px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    text-align: center;
+}
+
+.eb-working-day {
+    background: rgba(31, 111, 97, 0.08);
+}
+
+.eb-nonworking-day {
+    opacity: 0.65;
+}
+
+@media (max-width: 700px) {
+
+    .eb-weekdays {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .eb-filters > select {
+        flex: 1;
+    }
+
+    .eb-card-heading,
+    .eb-card-footer {
+        align-items: flex-start;
+    }
+
+    .eb-booking-card {
+        padding: 15px;
+    }
+
+}
+
+/* ==========================================
+   M8 — WORKSHOP CALENDAR
+========================================== */
+
+.eb-calendar-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.eb-calendar-toolbar h2 {
+    margin: 0;
+    text-align: center;
+}
+
+.eb-calendar-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 20px 0;
+}
+
+.eb-calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.eb-calendar-weekday {
+    padding: 10px 0;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted, var(--muted));
+}
+
+.eb-page .eb-calendar-day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 1;
+    min-width: 0;
+    padding: 6px;
+    gap: 5px;
+    font-size: 15px;
+    transition: background 150ms, border-color 150ms;
+}
+
+.eb-page .eb-calendar-day:hover {
+    border-color: var(--primary);
+}
+
+.eb-page .eb-calendar-weekend {
+    background: rgba(128, 128, 128, 0.06);
+    opacity: 0.7;
+}
+
+.eb-page .eb-calendar-blocked {
+    background: rgba(100, 116, 139, 0.15);
+    border-color: rgba(100, 116, 139, 0.35);
+}
+
+.eb-page .eb-calendar-workshop {
+    background: rgba(31, 111, 97, 0.13);
+    border-color: rgba(31, 111, 97, 0.4);
+}
+
+.eb-page .eb-calendar-selected {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+}
+
+.eb-calendar-today strong {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+.eb-calendar-day small {
+    font-size: 9px;
+}
+
+.eb-calendar-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--primary);
+}
+
+.eb-calendar-legend {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 18px;
+    margin-top: 20px;
+}
+
+.eb-calendar-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+}
+
+.eb-calendar-legend i {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+}
+
+.eb-legend-workshop {
+    background: #1f6f61;
+}
+
+.eb-legend-blocked {
+    background: #64748b;
+}
+
+.eb-legend-weekend {
+    background: #a1a1aa;
+}
+
+@media (max-width: 600px) {
+
+    .eb-calendar-grid {
+        gap: 4px;
+    }
+
+    .eb-page .eb-calendar-day {
+        font-size: 12px;
+        padding: 3px;
+    }
+
+    .eb-calendar-day small {
+        display: none;
+    }
+
+    .eb-calendar-weekday {
+        font-size: 10px;
+    }
+
+}
+
+/* ============================================
+   M9 — TEMPORARY WORKSHOP RESERVATIONS
+   ============================================ */
+
+.eb-calendar-reserved {
+    background: rgba(217, 119, 6, 0.10);
+    border-color: rgba(217, 119, 6, 0.40);
+}
+
+.eb-calendar-dot.eb-reserved-dot {
+    background: #d97706;
+}
+
+.eb-calendar-legend .eb-legend-reserved {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #d97706;
+}
+
+/* ========================================
+   M11 — EXPERT WORKSHOP EXECUTION
+======================================== */
+
+.eb-execution-panel {
+    display: grid;
+    gap: 24px;
+}
+
+.eb-execution-finances {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.eb-execution-finances > div {
+    display: grid;
+    gap: 10px;
+    padding: 18px;
+    border: 1px solid var(--border, #d1d5db);
+    border-radius: 12px;
+}
+
+.eb-execution-finances span {
+    color: var(--text-muted, #737373);
+    font-size: 0.85rem;
+}
+
+.eb-execution-finances strong {
+    font-size: 1.5rem;
+}
+
+.eb-execution-steps {
+    display: grid;
+    gap: 14px;
+}
+
+.eb-execution-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 18px;
+    border: 1px solid var(--border, #d1d5db);
+    border-radius: 12px;
+}
+
+.eb-execution-number {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--border, #d1d5db);
+    border-radius: 50%;
+    font-weight: 700;
+}
+
+.eb-execution-step.is-complete .eb-execution-number {
+    background: #15803d;
+    border-color: #15803d;
+    color: white;
+}
+
+.eb-execution-content {
+    display: grid;
+    gap: 10px;
+    flex: 1;
+    min-width: 0;
+}
+
+.eb-execution-content p {
+    margin: 0;
+    color: var(--text-muted, #737373);
+}
+
+.eb-execution-content small {
+    color: var(--text-muted, #737373);
+}
+
+.eb-execution-content button {
+    justify-self: start;
+}
+
+.eb-execution-panel button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.eb-execution-checkbox {
+    display: flex !important;
+    align-items: flex-start;
+    gap: 12px;
+    line-height: 1.6;
+}
+
+.eb-execution-checkbox input {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    margin-top: 4px;
+}
+
+.eb-execution-settlement {
+    padding: 18px;
+    border: 1px solid var(--border, #d1d5db);
+    border-radius: 12px;
+}
+
+.eb-execution-settlement p {
+    margin: 8px 0 0;
+}
+
+@media (max-width: 640px) {
+
+    .eb-execution-finances {
+        grid-template-columns: 1fr;
+    }
+
+    .eb-execution-step {
+        padding: 14px;
+        gap: 10px;
+    }
+
+    .eb-execution-content button {
+        width: 100%;
+    }
+
+}

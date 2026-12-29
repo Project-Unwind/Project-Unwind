@@ -39,5 +39,66 @@
 - Personalized insights ("your mood tends to dip on Mondays")
 - Localization / multi-language support
 
+### M6 — Public Booking Pages and Expert Discovery
+
+- [x] Public workshop configuration
+- [x] Public expert discovery APIs
+- [x] Search, filtering and pagination
+- [x] Indicative availability engine
+- [x] Public workshop landing page
+- [x] Expert directory and profiles
+- [x] Responsive design and theme integration
+- [x] Rate-limit enforcement verification
+- [x] Targeted API smoke tests
+- [x] Implementation documentation
+- [ ] Populated expert integration verification
+- [ ] Production security configuration verification
+
+Status: Implementation complete; outstanding verification documented.
+
+Next milestone: M7 — Client Workshop Request System.
+
+
+## M7 — Client Workshop Booking
+
+Status: Implementation Complete — Integration Testing Pending
+
+### Completed
+
+- [x] Development database migration
+- [x] Workshop scheduling configuration
+- [x] Client request validation
+- [x] Transactional booking service
+- [x] Authenticated booking APIs
+- [x] Idempotency implementation
+- [x] Six-step booking wizard
+- [x] Booking confirmation page
+- [x] Client booking dashboard
+- [x] Booking details and timeline
+- [x] Request withdrawal implementation
+- [x] Request expiry reconciliation
+- [x] Responsive light and dark themes
+- [x] Navigation integration
+- [x] Frontend production build
+- [x] Initial API smoke testing
+
+### Outstanding
+
+- [ ] Full authenticated booking lifecycle testing
+- [ ] Cross-client ownership verification
+- [ ] Idempotency and concurrency verification
+- [ ] Withdrawal and expiry integration testing
+- [ ] Production migration and deployment
+
+### Next Milestone
+
+M8 — Expert Booking Dashboard
+
+- Incoming workshop requests
+- Expert-scoped booking access
+- Request details and alternative schedules
+- Expert request review
+- Supported request status transitions
+- Preparation for M9 quotation and negotiation
 ---
 *Have a feature request or bug? Open an issue on the repo.*

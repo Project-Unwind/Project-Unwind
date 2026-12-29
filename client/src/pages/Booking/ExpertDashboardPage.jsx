@@ -46,6 +46,28 @@ import useExpertMembership
   from "../../hooks/booking/useExpertMembership";
 
 import "./ExpertDashboard.css";
+import ExpertDashboardOverview
+  from "./Expert/ExpertDashboardOverview";
+
+import ExpertBookingRequestsPage
+  from "./Expert/ExpertBookingRequestsPage";
+
+import ExpertBookingDetailsPage
+  from "./Expert/ExpertBookingDetailsPage";
+
+import ExpertActiveBookingsPage
+  from "./Expert/ExpertActiveBookingsPage";
+
+import ExpertWorkshopCalendar
+  from "./Expert/ExpertWorkshopCalendar";
+
+import ExpertAvailabilityPage
+  from "./Expert/ExpertAvailabilityPage";
+
+import ExpertBookingHistoryPage
+  from "./Expert/ExpertBookingHistoryPage";
+
+import "./Expert/ExpertBooking.css";
 
 const STATUS_LABELS = {
   invited: "Onboarding required",
@@ -254,77 +276,54 @@ async function handleWorkspaceLogout(
 
       {isActive && authenticatedExpert ? (
         <Routes>
-          <Route
-            index
-            element={
-              <>
-                <header className="expert-dashboard-header">
-                  <div>
-                    <span>PROFESSIONAL WORKSPACE</span>
-                    <h2>
-                      Welcome, {membership.displayName}
-                    </h2>
-                    <p>
-                      Manage your professional presence on UNWIND.
-                    </p>
-                  </div>
+         <Route
+    index
+    element={
+        <ExpertDashboardOverview />
+    }
+/>
 
-                  <button type="button" onClick={refresh}>
-                    <RefreshCw size={16} />
-                    Refresh
-                  </button>
-                </header>
+<Route
+    path="bookings"
+    element={
+        <ExpertBookingRequestsPage />
+    }
+/>
 
-                <div className="expert-dashboard-grid">
-                  <section className="expert-dashboard-card">
-                    <BriefcaseBusiness size={24} />
-                    <h3>Membership</h3>
-                    <strong>{statusLabel}</strong>
-                  </section>
+<Route
+    path="bookings/:reference"
+    element={
+        <ExpertBookingDetailsPage />
+    }
+/>
 
-                  <section className="expert-dashboard-card">
-                    <UserRound size={24} />
-                    <h3>Professional profile</h3>
-                    <strong>
-                      {membership.publicationStatus || "Unpublished"}
-                    </strong>
-                  </section>
+<Route
+    path="active-bookings"
+    element={
+        <ExpertActiveBookingsPage />
+    }
+/>
 
-                  <section className="expert-dashboard-card">
-                    <ShieldCheck size={24} />
-                    <h3>Public visibility</h3>
-                    <strong>
-                      {membership.isListed ? "Listed" : "Not listed"}
-                    </strong>
-                  </section>
-                </div>
+<Route
+    path="calendar"
+    element={
+        <ExpertWorkshopCalendar />
+    }
+/>
 
-                <section className="expert-dashboard-card">
-                  <UserRound size={24} />
-                  <h3>Your professional profile</h3>
-                  <p>
-                    Manage your qualifications, credentials
-                    and professional information.
-                  </p>
-                  <Link to="/expert/workspace/profile">
-                    Manage profile
-                  </Link>
-                </section>
+<Route
+    path="availability"
+    element={
+        <ExpertAvailabilityPage />
+    }
+/>
 
-                <section className="expert-dashboard-card">
-                  <ShieldCheck size={24} />
-                  <h3>Account security</h3>
-                  <p>
-                    Manage your username, password,
-                    passkeys and connected devices.
-                  </p>
-                  <Link to="/expert/workspace/settings">
-                    Account settings
-                  </Link>
-                </section>
-              </>
-            }
-          />
+<Route
+    path="history"
+    element={
+        <ExpertBookingHistoryPage />
+    }
+/>
 
           <Route
             path="profile"

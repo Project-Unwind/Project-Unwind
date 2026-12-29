@@ -1045,3 +1045,77 @@ Implemented event families live in `src/sockets/publicChat.socket.js`, `privateR
 ---
 
 <sub>Generated from the 25 September 2026 backend snapshot. Verify against `backend/src/` before relying on this as a public contract.</sub>
+
+
+## Book a Session — Public Booking APIs (M6)
+
+Public expert discovery, workshop configuration, profile retrieval
+and indicative availability APIs have been implemented.
+
+See [M6 Public Booking Documentation](docs/booking/M6-PUBLIC-BOOKING.md)
+for endpoint contracts, validation rules, response structures and
+security controls.
+
+## M7 — Client Workshop Booking APIs
+
+Base URL: /api/booking/client/requests
+
+All endpoints require Bearer JWT authentication and an
+active, email-verified user account.
+
+| Method | Endpoint | Success |
+|---|---|---|
+| POST | / | 201 Created / 200 Replay |
+| GET | / | 200 OK |
+| GET | /:bookingReference | 200 OK |
+| POST | /:bookingReference/withdraw | 200 OK |
+
+### Request Submission
+
+- Strict request payload validation.
+- Client-generated UUID idempotency key.
+- Server-generated booking reference: UW-BK-YYYY-XXXXXXXX.
+- Server-side indicative pricing calculation.
+- Primary workshop slot and up to two alternative dates.
+- Mandatory policy acknowledgement.
+- Transactional creation of request and status history.
+
+### Booking Listing
+
+Supported query parameters:
+
+- page: default 1
+- limit: default 10, maximum 50
+- status: optional booking status
+- search: optional booking reference search
+- sort: newest or oldest
+
+Returns bookings, dashboard metrics and pagination metadata.
+
+### Booking Details
+
+Returns client-owned booking information, alternative dates,
+status timeline and withdrawal eligibility.
+
+### Withdrawal
+
+Accepts an empty JSON object.
+Only unexpired requests in requested status may be withdrawn.
+
+### Error Responses
+
+- 400: Invalid input
+- 401: Authentication required
+- 403: Account ineligible
+- 404: Resource unavailable or not owned by client
+- 409: Business rule or idempotency conflict
+- 429: Rate limit exceeded
+- 500: Internal server error
+
+### Rate Limits
+
+- Pre-authentication: 180 requests/minute per IP.
+- Authenticated reads: 90 requests/minute per user.
+- Authenticated writes: 20 requests/10 minutes per user.
+
+All client booking responses use Cache-Control: no-store.

@@ -224,6 +224,81 @@ AI Companion is the single most-requested area for improvement — consistent wi
 - Run a dedicated Safari/iOS pass (only 1 iOS data point across both surveys).
 - Run a dedicated desktop + non-Chrome browser pass (Firefox untested; Edge/Brave/Opera only 1 each).
 
+
+## M6 — Public Booking Verification
+
+Date: December 24, 2026
+
+| Test category | Result |
+|---|---|
+| Public API smoke tests | 11/11 passed |
+| Rate-limit enforcement | Passed: HTTP 429 on request 91 |
+| Security headers | Verified |
+| Database overlap constraint | Verified |
+| Frontend production build | Passed |
+| Populated expert integration | Pending |
+| Production proxy verification | Pending |
+
+Testing scope: Targeted local smoke tests.
+
+Full regression testing was not performed.
+
+Detailed results:
+[ M6 Public Booking Documentation ](docs/booking/M6-PUBLIC-BOOKING.md)
+
+## M7 — Client Booking Verification
+
+### Completed Verification
+
+| Test | Result |
+|---|---|
+| Development database migration | PASS |
+| Database schema inspection | PASS |
+| Backend JavaScript syntax checks | PASS |
+| Workshop configuration endpoint | PASS |
+| Public expert directory | PASS |
+| Unknown expert availability returns 404 | PASS |
+| Unauthenticated booking listing returns 401 | PASS |
+| Unauthenticated booking details returns 401 | PASS |
+| Frontend production build | PASS |
+| Manual navigation verification | PASS |
+| Manual UI and theme verification | PASS |
+| Git diff whitespace validation | PASS |
+
+Frontend build completed in approximately 8.81 seconds.
+Bundle size warnings were reported without build failure.
+
+### Outstanding Integration Tests
+
+| Test | Result |
+|---|---|
+| Valid authenticated request creation | NOT RUN |
+| Equivalent idempotency replay | NOT RUN |
+| Conflicting idempotency payload | NOT RUN |
+| Invalid authenticated request payload | NOT RUN |
+| Maximum pending request enforcement | NOT RUN |
+| Cross-client booking access | NOT RUN |
+| Cross-client withdrawal | NOT RUN |
+| Successful withdrawal | NOT RUN |
+| Repeated withdrawal rejection | NOT RUN |
+| Request expiry reconciliation | NOT RUN |
+| Concurrent request submission | NOT RUN |
+| Populated expert availability | NOT RUN |
+| Google OAuth booking redirect | NOT RUN |
+
+### Testing Blocker
+
+The development database currently has no publicly approved
+expert available for a complete workshop booking lifecycle.
+
+Direct synthetic expert insertion was not performed because
+existing provisioning, majority voting, administrator session
+and immutable history protections must remain intact.
+
+No full regression suite was executed.
+
+M7 is implementation complete but is not yet fully
+integration-tested or production-certified.
 ---
 
 *Report generated from raw survey exports; all counts and averages computed directly from the two source spreadsheets. Free-text quotes have been paraphrased/summarized.*

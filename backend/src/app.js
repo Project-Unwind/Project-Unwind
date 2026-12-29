@@ -135,7 +135,8 @@ import expertOnboardingRoutes
 
 import adminExpertProfileRoutes
     from "./routes/booking/adminExpertProfile.routes.js";
-
+import adminBookingPaymentRoutes
+    from "./routes/booking/adminBookingPayment.routes.js";
 import publicExpertProfileRoutes
     from "./routes/booking/publicExpertProfile.routes.js";
 
@@ -144,6 +145,10 @@ import expertDeletionRoutes
 
     import expertLifecycleRoutes
     from "./routes/booking/expertLifecycle.routes.js";
+import clientBookingRoutes
+    from "./routes/booking/clientBooking.routes.js";
+import expertBookingRoutes
+    from "./routes/booking/expertBooking.routes.js";
 
 // =====================================================
 // Monitoring Middleware
@@ -720,7 +725,13 @@ app.use(
         adminExpertProfileRoutes
     )
 );
-
+app.use(
+    "/api/admin/booking/payments",
+    ...monitoredRouter(
+        "/api/admin/booking/payments",
+        adminBookingPaymentRoutes
+    )
+);
 app.use(
     "/api/admin/booking",
     ...monitoredRouter(
@@ -796,7 +807,13 @@ app.use(
         publicExpertProfileRoutes
     )
 );
-
+app.use(
+    "/api/booking/client/requests",
+    ...monitoredRouter(
+        "/api/booking/client/requests",
+        clientBookingRoutes
+    )
+);
 
 // =====================================================
 // Booking — Expert Onboarding
@@ -813,6 +830,15 @@ app.use(
 app.use(
     "/api/booking/expert/membership",
     expertLifecycleRoutes
+);
+
+app.use(
+    "/api/booking/expert/bookings",
+
+    ...monitoredRouter(
+        "/api/booking/expert/bookings",
+        expertBookingRoutes
+    )
 );
 /*
 |--------------------------------------------------------------------------

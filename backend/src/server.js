@@ -1,6 +1,9 @@
 import dotenv from "dotenv";
 import http from "http";
-
+import {
+    startBookingEmailWorker,
+    stopBookingEmailWorker
+} from "./services/booking/bookingEmail.worker.js";
 dotenv.config();
 import {
     startExpertOnboardingWorker,
@@ -75,6 +78,7 @@ async function startServer() {
     );
 
     startExpertOnboardingWorker();
+startBookingEmailWorker();
   }
 );
     httpServer.on(
@@ -140,7 +144,10 @@ async function shutdownServer(
   );
 
   try {
-await stopExpertOnboardingWorker();   
+await Promise.all([
+    stopExpertOnboardingWorker(),
+    stopBookingEmailWorker()
+]);
 
     /*
     |--------------------------------------------------------------------------
