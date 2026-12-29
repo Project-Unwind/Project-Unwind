@@ -42,8 +42,22 @@ export async function expireClientRequests(db, userId) {
             WHERE client_user_id = $1
 
             AND status = ANY($2::VARCHAR[])
+            AND payment_review_started_at IS NULL
 
-            AND expires_at <= clock_timestamp()
+            AND (
+    expires_at <= clock_timestamp()
+
+    OR (
+        status IN (
+            'awaiting_confirmation',
+            'awaiting_payment'
+        )
+
+        AND payment_deadline_at IS NOT NULL
+
+        AND payment_deadline_at <= clock_timestamp()
+    )
+)
 
             FOR UPDATE
 
@@ -78,7 +92,14 @@ export async function expireClientRequests(db, userId) {
             'system',
             previous_status,
             'expired',
-            'Latest proposed workshop start time passed'
+            CASE
+    WHEN previous_status IN (
+        'awaiting_confirmation',
+        'awaiting_payment'
+    )
+    THEN 'Booking confirmation or payment deadline passed'
+    ELSE 'Latest proposed workshop start time passed'
+END
 
         FROM expired
         `,
@@ -295,8 +316,11 @@ const summaryColumns = `
     b.status,
     b.indicative_price_paise,
     b.indicative_price_type,
-    b.final_price_paise,
-    b.currency,
+   b.final_price_paise,
+b.expert_accepted_at,
+b.payment_deadline_at,
+b.advance_percent,
+b.currency,
     b.expires_at,
     b.created_at,
     b.updated_at
@@ -318,7 +342,10 @@ export async function listClientBookings(
     const condition = `
         b.client_user_id = $1
 
-        AND ($2::VARCHAR IS NULL OR b.status = $2)
+        AND (
+    $2::VARCHAR IS NULL
+    OR b.status = $2::VARCHAR
+)
 
         AND (
             $3::TEXT IS NULL
@@ -569,5 +596,143 @@ export async function withdrawClientBooking(
     );
 
     return rows[0] ?? null;
+
+}
+
+// ============================================
+// M10 — BOOKING POLICY ACCEPTANCE
+// ============================================
+
+export async function confirmClientBooking(
+    db,
+    userId,
+    reference
+) {
+
+    const { rows } = await db.query(
+        `
+        UPDATE public.booking_requests
+
+        SET
+            status = 'awaiting_payment',
+            updated_at = clock_timestamp()
+
+        WHERE client_user_id = $1::UUID
+
+        AND booking_reference = $2::VARCHAR
+
+        AND status = 'awaiting_confirmation'
+
+        AND expert_accepted_at IS NOT NULL
+
+        AND final_price_paise IS NOT NULL
+
+        AND payment_deadline_at > clock_timestamp()
+
+        AND expires_at > clock_timestamp()
+
+        AND starts_at > clock_timestamp()
+
+        RETURNING
+            booking_id,
+            booking_reference,
+            status,
+            updated_at,
+            payment_deadline_at
+        `,
+        [userId, reference]
+    );
+
+    return rows[0] ?? null;
+
+}
+
+
+export async function insertPolicyAcceptances(
+    db,
+    {
+        bookingId,
+        userId,
+        policyVersion,
+        policyKeys
+    }
+) {
+
+    const result = await db.query(
+        `
+        INSERT INTO public.booking_policy_acceptances (
+
+            booking_id,
+            user_id,
+            policy_key,
+            policy_version,
+            accepted_at
+
+        )
+
+        SELECT
+            $1::UUID,
+            $2::UUID,
+            policy_key,
+            $3::VARCHAR,
+            clock_timestamp()
+
+        FROM UNNEST($4::VARCHAR[]) AS policies(policy_key)
+
+        ON CONFLICT (
+            booking_id,
+            user_id,
+            policy_key,
+            policy_version
+        )
+
+        DO NOTHING
+        `,
+        [
+            bookingId,
+            userId,
+            policyVersion,
+            policyKeys
+        ]
+    );
+
+    return result.rowCount;
+
+}
+
+
+export async function getPolicyAcceptances(
+    db,
+    userId,
+    bookingId
+) {
+
+    const { rows } = await db.query(
+        `
+        SELECT
+
+            a.policy_key,
+            a.policy_version,
+            a.accepted_at
+
+        FROM public.booking_policy_acceptances a
+
+        JOIN public.booking_requests b
+            ON b.booking_id = a.booking_id
+
+        WHERE a.booking_id = $1::UUID
+
+        AND a.user_id = $2::UUID
+
+        AND b.client_user_id = $2::UUID
+
+        ORDER BY
+            a.accepted_at,
+            a.policy_key
+        `,
+        [bookingId, userId]
+    );
+
+    return rows;
 
 }
