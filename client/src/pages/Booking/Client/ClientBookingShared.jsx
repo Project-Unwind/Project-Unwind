@@ -15,9 +15,9 @@ export const REQUEST_PATH =
 export const STATUS_LABELS = {
     requested: "Requested",
     under_review: "Under review",
-    negotiating: "Accepted — Awaiting quotation",
-    awaiting_confirmation: "Awaiting confirmation",
-    awaiting_payment: "Awaiting payment",
+   negotiating: "Legacy booking request",
+awaiting_confirmation: "Accepted — Awaiting your confirmation",
+awaiting_payment: "Awaiting advance payment",
     confirmed: "Confirmed",
     in_progress: "In progress",
     completed: "Completed",
@@ -38,7 +38,7 @@ export function formatBookingDate(value) {
 }
 
 export function formatPrice(paise) {
-    if (paise == null) return "Quotation pending";
+   if (paise == null) return "Not available";
 
     return new Intl.NumberFormat("en-IN", {
         style: "currency",
