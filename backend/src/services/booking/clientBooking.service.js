@@ -10,18 +10,24 @@ import AppError from "../../utils/AppError.js";
 import {
     WORKSHOP_CONFIG
 } from "../../config/booking/workshop.config.js";
-
+import {
+    BOOKING_POLICY_VERSION,
+    BOOKING_POLICIES,
+    getBookingPolicies
+} from "../../config/booking/bookingPolicy.config.js";
 import {
     getPublicExpertAvailability
 } from "../../models/booking/publicExpertAvailability.model.js";
-
+import {
+    findAcceptedPolicyVersion
+} from "../../models/booking/bookingPolicyAcceptance.model.js";
 import * as model
     from "../../models/booking/clientBooking.model.js";
 import {
     enqueueExpertBookingEmail
 } from "../../models/booking/bookingEmailOutbox.model.js";
 
-async function withClientTransaction(
+export async function withClientTransaction(
     userId,
     operation
 ) {
@@ -552,19 +558,35 @@ export async function getBookingDetails(
                     userId,
                     booking_id
                 );
+const policyAcceptances =
+    await model.getPolicyAcceptances(
+        db,
+        userId,
+        booking_id
+    );
+         return {
 
-            return {
+    ...details,
 
-                ...details,
+    alternatives,
 
-                alternatives,
+    timeline,
 
-                timeline,
+    policyAcceptances,
 
-                canWithdraw:
-                    details.status === "requested"
+    policies: getBookingPolicies(),
 
-            };
+    canConfirm:
+        details.status === "awaiting_confirmation" &&
+        details.expert_accepted_at != null &&
+        details.final_price_paise != null &&
+        new Date(details.payment_deadline_at).getTime() >
+            Date.now(),
+
+    canWithdraw:
+        details.status === "requested"
+
+};
 
         }
     );
@@ -645,5 +667,281 @@ export async function withdrawBooking(
 
         }
     );
+
+}
+
+// ============================================
+// M10 — CLIENT BOOKING CONFIRMATION
+// ============================================
+
+export async function confirmBooking(
+    userId,
+    reference,
+    input
+) {
+
+    const policyKeys = BOOKING_POLICIES.map(
+        policy => policy.key
+    );
+
+    if (
+        input.policyVersion !== BOOKING_POLICY_VERSION ||
+        !policyKeys.every(
+            key => input.consents?.[key] === true
+        )
+    ) {
+
+        throw new AppError(
+            "All current booking policies must be accepted",
+            400
+        );
+
+    }
+
+    const result = await withClientTransaction(
+        userId,
+        async db => {
+
+            const existing =
+                await model.findClientBooking(
+                    db,
+                    userId,
+                    reference
+                );
+
+            if (!existing) {
+
+                throw new AppError(
+                    "Booking request not found",
+                    404
+                );
+
+            }
+
+           if (existing.status === "awaiting_payment") {
+
+    const acceptedPolicyVersion =
+        await findAcceptedPolicyVersion(
+
+            db,
+
+            existing.booking_id,
+
+            userId
+
+        );
+
+    if (acceptedPolicyVersion) {
+
+        return {
+
+            bookingReference:
+                existing.booking_reference,
+
+            status: existing.status,
+
+            paymentDeadlineAt:
+                existing.payment_deadline_at,
+
+            policyVersion:
+                acceptedPolicyVersion,
+
+            replayed: true
+
+        };
+
+    }
+
+}
+
+            if (
+                existing.status !==
+                    "awaiting_confirmation"
+            ) {
+
+                return {
+                    conflict: true
+                };
+
+            }
+
+            const booking =
+                await model.confirmClientBooking(
+                    db,
+                    userId,
+                    reference
+                );
+
+            if (!booking) {
+
+                return {
+                    conflict: true
+                };
+
+            }
+
+            await model.insertPolicyAcceptances(
+                db,
+                {
+
+                    bookingId: booking.booking_id,
+
+                    userId,
+
+                    policyVersion:
+                        BOOKING_POLICY_VERSION,
+
+                    policyKeys
+
+                }
+            );
+
+            await model.insertStatusEvent(
+                db,
+                {
+
+                    bookingId: booking.booking_id,
+
+                    actorUserId: userId,
+
+                    actorType: "client",
+
+                    previousStatus:
+                        "awaiting_confirmation",
+
+                    nextStatus:
+                        "awaiting_payment",
+
+                    reason:
+                        `Client accepted booking policies ${BOOKING_POLICY_VERSION}`
+
+                }
+            );
+
+            return {
+
+                bookingReference:
+                    booking.booking_reference,
+
+                status: booking.status,
+
+                paymentDeadlineAt:
+                    booking.payment_deadline_at,
+
+                replayed: false
+
+            };
+
+        }
+    );
+
+    if (result.conflict) {
+
+        throw new AppError(
+            "Booking can no longer be confirmed. Refresh to check its current status.",
+            409
+        );
+
+    }
+
+    return result;
+
+}
+
+export async function getBookingPayment(
+    reference,
+    signal
+) {
+
+    const response = await api.get(
+
+        `${BASE_PATH}/${encodeURIComponent(reference)}/payment`,
+
+        { signal }
+
+    );
+
+    return response.data.data;
+
+}
+
+
+export async function getBookingPaymentQr(
+    reference,
+    signal
+) {
+
+    const response = await api.get(
+
+        `${BASE_PATH}/${encodeURIComponent(reference)}/payment/qr`,
+
+        {
+            responseType: "blob",
+            signal
+        }
+
+    );
+
+    return response.data;
+
+}
+
+
+export async function submitBookingPayment(
+    reference,
+    {
+        paymentReference,
+        paymentProof,
+        idempotencyKey
+    }
+) {
+
+    const formData = new FormData();
+
+    formData.append(
+        "paymentReference",
+        paymentReference
+    );
+
+    formData.append(
+        "idempotencyKey",
+        idempotencyKey
+    );
+
+    formData.append(
+        "paymentProof",
+        paymentProof
+    );
+
+    const response = await api.post(
+
+        `${BASE_PATH}/${encodeURIComponent(reference)}/payment`,
+
+        formData
+
+    );
+
+    return response.data.data;
+
+}
+
+
+export async function downloadBookingReceipt(
+    reference,
+    signal
+) {
+
+    const response = await api.get(
+
+        `${BASE_PATH}/${encodeURIComponent(reference)}/payment/receipt`,
+
+        {
+            responseType: "blob",
+            signal
+        }
+
+    );
+
+    return response.data;
 
 }
