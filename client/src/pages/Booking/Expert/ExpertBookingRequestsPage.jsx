@@ -230,7 +230,7 @@ export function ExpertBookingCard({ booking }) {
                 <span>
                     {booking.final_price_paise != null
                         ? "Final price: "
-                        : "Indicative price: "}
+                        : "Workshop fee: "}
 
                     <strong>
                         {formatBookingPrice(
