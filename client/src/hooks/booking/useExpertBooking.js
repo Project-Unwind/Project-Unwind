@@ -19,7 +19,12 @@ import {
     getExpertAvailability,
     createAvailabilityBlock,
     getExpertCalendar,
-    removeAvailabilityBlock
+    removeAvailabilityBlock,
+    markExpertArrival,
+    acknowledgeExpertBalance,
+    startExpertWorkshop,
+    completeExpertWorkshop,
+    cancelExpertBooking
 } from "../../services/booking/expertBooking.service";
 
 
@@ -33,7 +38,7 @@ function useExpertResource(loader) {
 
     const retryRef = useRef(resource.retry);
 
-    const lastRefresh = useRef(Date.now());
+    const lastRefresh = useRef(0);
 
     useEffect(() => {
 
@@ -202,53 +207,43 @@ export function useExpertAvailability() {
 
 }
 
-
-// ============================================
-// SHARED MUTATION PROTECTION
-// ============================================
-
 function useExpertMutation() {
 
-    const locked = useRef(false);
-
-    const mounted = useRef(true);
-
     const [pending, setPending] = useState(false);
-
     const [error, setError] = useState("");
-
     const [status, setStatus] = useState(null);
 
+    const locked = useRef(false);
+    const mounted = useRef(false);
 
     useEffect(() => {
 
         mounted.current = true;
 
         return () => {
-
             mounted.current = false;
-
         };
 
     }, []);
 
+    const clearError = useCallback(() => {
 
-    const execute = useCallback(async operation => {
+        setError("");
+        setStatus(null);
 
-        if (locked.current) {
+    }, []);
 
+    const execute = useCallback(async (operation) => {
+
+        if (locked.current || !mounted.current) {
             return null;
-
         }
 
         locked.current = true;
 
         setPending(true);
-
         setError("");
-
         setStatus(null);
-
 
         try {
 
@@ -259,15 +254,12 @@ function useExpertMutation() {
             if (mounted.current) {
 
                 setError(
-
-                    requestError.response?.data?.message ||
-
-                    "Unable to complete the action. Please try again."
-
+                    requestError?.response?.data?.message ||
+                    "Unable to complete the request. Please try again."
                 );
 
                 setStatus(
-                    requestError.response?.status ?? null
+                    requestError?.response?.status ?? null
                 );
 
             }
@@ -279,41 +271,24 @@ function useExpertMutation() {
             locked.current = false;
 
             if (mounted.current) {
-
                 setPending(false);
-
             }
 
         }
 
     }, []);
 
-
     return {
-
         pending,
-
         error,
-
         status,
-
-        execute,
-
-        clearError: () => {
-
-            setError("");
-
-            setStatus(null);
-
-        }
-
+        clearError,
+        execute
     };
 
 }
-
-
 // ============================================
-// BOOKING MUTATIONS
+// SHARED MUTATION PROTECTION
 // ============================================
 
 export function useExpertBookingMutation() {
@@ -343,11 +318,54 @@ export function useExpertBookingMutation() {
                     reference,
                     rejection
                 )
+            ),
+
+        arrive: reference =>
+
+            mutation.execute(
+                () => markExpertArrival(reference)
+            ),
+
+        acknowledgeBalance: (reference, payload) =>
+
+            mutation.execute(
+                () => acknowledgeExpertBalance(
+                    reference,
+                    payload
+                )
+            ),
+
+        startWorkshop: reference =>
+
+            mutation.execute(
+                () => startExpertWorkshop(reference)
+            ),
+
+        completeWorkshop: reference =>
+
+            mutation.execute(
+                () => completeExpertWorkshop(reference)
+            ),
+
+        cancel: (reference, payload) =>
+
+            mutation.execute(
+                () => cancelExpertBooking(
+                    reference,
+                    payload
+                )
             )
 
     };
 
 }
+
+
+// ============================================
+// BOOKING MUTATIONS
+// ============================================
+
+
 
 
 // ============================================
