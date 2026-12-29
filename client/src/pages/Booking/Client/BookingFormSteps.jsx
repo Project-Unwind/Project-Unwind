@@ -359,48 +359,27 @@ export function ScheduleStep({
                 }))
         );
 
-    const preferences = [
-        data.preferredSlot,
-        ...(data.alternatives || [])
-    ];
-
     function slotKey(slot) {
         return slot
             ? `${slot.date}|${slot.startTime}`
             : "";
     }
 
-    function selectSlot(index, value) {
+    function selectSlot(value) {
 
         const slot = slots.find(
             item => slotKey(item) === value
         );
 
-        const normalized = slot
-            ? {
+        update(
+            "preferredSlot",
+            slot ? {
                 date: slot.date,
                 startTime: slot.startTime
-            }
-            : null;
+            } : null
+        );
 
-        if (index === 0) {
-
-            update("preferredSlot", normalized);
-            update("alternatives", []);
-
-        } else {
-
-            const next = [...(data.alternatives || [])];
-
-            if (normalized) {
-                next[index - 1] = normalized;
-            } else {
-                next.splice(index - 1);
-            }
-
-            update("alternatives", next.filter(Boolean));
-
-        }
+        update("alternatives", []);
 
     }
 
@@ -422,50 +401,24 @@ export function ScheduleStep({
                 </p>
             )}
 
-            {[0, 1, 2].map(index => {
-
-                if (index > 0 && !preferences[index - 1]) {
-                    return null;
-                }
-
-                const excludedDates = preferences
-                    .filter((_, position) => position !== index)
-                    .filter(Boolean)
-                    .map(slot => slot.date);
-
-                const options = slots
-                    .filter(slot =>
-                        !excludedDates.includes(slot.date)
-                    )
-                    .map(slot => ({
-                        value: slotKey(slot),
-                        label:
-                            `${slot.date} · ${slot.startTime}–${slot.endTime} IST`
-                    }));
-
-                return (
-                    <Field
-                        key={index}
-                        name={`slot-${index}`}
-                        label={
-                            index === 0
-                                ? "Primary preferred slot"
-                                : `Alternative date ${index}`
-                        }
-                        value={slotKey(preferences[index])}
-                        options={options}
-                        required={index === 0}
-                        onChange={(_, value) =>
-                            selectSlot(index, value)
-                        }
-                    />
-                );
-
-            })}
+            <Field
+                name="preferredSlot"
+                label="Preferred workshop slot"
+                value={slotKey(data.preferredSlot)}
+                options={slots.map(slot => ({
+                    value: slotKey(slot),
+                    label:
+                        `${slot.date} · ${slot.startTime}–${slot.endTime} IST`
+                }))}
+                required
+                onChange={(_, value) => selectSlot(value)}
+            />
 
             <p className="cb-note">
-                Availability is indicative. Submitting a
-                request does not reserve the selected date.
+                Submitting a request does not reserve
+                the selected date. Your date will be
+                temporarily reserved once the expert
+                accepts your request.
             </p>
 
         </section>
@@ -520,18 +473,23 @@ export function ReviewStep({
                 ["Venue type", data.venueType],
                 ["Facilities", data.venueFacilities?.join(", ")],
                 ["Logistics", data.logisticsNotes],
-                ["Primary slot", schedule(data.preferredSlot)],
-                ...data.alternatives.map((slot, index) => [
-                    `Alternative ${index + 1}`,
-                    schedule(slot)
-                ]),
-                ["Indicative starting price", formatPrice(price)]
+                ["Preferred slot", schedule(data.preferredSlot)],
+["Fixed workshop fee", formatPrice(price)],
+["30% advance to Unwind", formatPrice(
+    price == null ? null : Math.round(price * 0.30)
+)],
+["70% payable at venue", formatPrice(
+    price == null ? null : Math.round(price * 0.70)
+)]
             ]} />
 
             <p className="cb-note">
-                Starting prices are non-binding and apply
-                per workshop. The expert will provide
-                the final quotation.
+               Workshop fees are fixed at ₹100 for NGOs
+and ₹500 for other organizations.
+After expert acceptance, a 30% advance
+is payable to Unwind. The remaining 70%
+is payable directly to the expert before
+the workshop begins.
             </p>
 
             <label className="cb-acknowledgement">
@@ -546,12 +504,12 @@ export function ReviewStep({
                 />
 
                 <span>
-                    I confirm that the information provided
-                    is accurate. I understand that this
-                    request is subject to expert review,
-                    availability and quotation. No booking
-                    is confirmed and no payment is collected
-                    at this stage.
+                  I confirm that the information provided
+is accurate. I understand that this
+request is subject to expert approval
+and availability. The workshop fee is fixed.
+No booking is confirmed and no payment
+is collected at this stage.
                 </span>
 
             </label>
