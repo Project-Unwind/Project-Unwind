@@ -13,6 +13,7 @@ import {
   Vote,
   Star,
   ScrollText,
+  Wallet,
   LogOut,
   ShieldCheck,
   Menu,
@@ -45,6 +46,11 @@ const NAV_ITEMS = [
     label: "Analytics",
     icon: BarChart3
   },
+  {
+    to: "/admin/booking-finance",
+    label: "Booking Finance",
+    icon: Wallet
+},
   {
   to: "/admin/monitoring",
   label: "API Monitoring",
