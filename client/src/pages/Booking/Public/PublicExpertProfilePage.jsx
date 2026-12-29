@@ -568,14 +568,15 @@ export default function PublicExpertProfilePage() {
                                     </div>
 <div className="pb-record">
 
-    <strong>Indicative starting price</strong>
+    <strong>Fixed workshop pricing</strong>
 
     <p>NGOs — ₹100 per workshop</p>
 
     <p>Other organizations — ₹500 per workshop</p>
 
     <p className="pb-muted">
-        Final pricing is subject to expert quotation.
+        Fixed pricing per workshop, regardless of
+duration or participant count.
     </p>
 
 </div>
