@@ -1,10 +1,10 @@
 import { useState } from "react";
-
+import ExpertExecutionPanel from "./ExpertExecutionPanel";
 import {
     Link,
     useParams
 } from "react-router-dom";
-
+import ExpertCancellationPanel from "./ExpertCancellationPanel";
 import {
     useExpertBooking,
     useExpertBookingMutation
@@ -138,15 +138,55 @@ function BookingDetails({ reference }) {
                             ["Workshop", booking.workshop_topic],
                             ["Organization type", booking.organization_type],
                             ["Participants", booking.participant_count],
-                            ["Indicative price", formatBookingPrice(
-                                booking.indicative_price_paise
-                            )],
-                            ["Final price", formatBookingPrice(
-                                booking.final_price_paise
-                            )],
-                            ["Request received", formatBookingDate(
-                                booking.created_at
-                            )]
+                           ["Workshop fee", formatBookingPrice(
+    booking.final_price_paise ??
+    booking.indicative_price_paise
+)],
+
+...(booking.final_price_paise != null &&
+    booking.expert_accepted_at ? [
+
+    ["Advance payable to Unwind",
+        formatBookingPrice(
+            Math.round(
+                Number(booking.final_price_paise) * 0.30
+            )
+        )
+    ],
+
+    ["Amount payable directly at venue",
+        formatBookingPrice(
+            Math.round(
+                Number(booking.final_price_paise) * 0.70
+            )
+        )
+    ],
+
+    ["Expected settlement from Unwind",
+        formatBookingPrice(
+            Math.round(
+                Number(booking.final_price_paise) * 0.10
+            )
+        )
+    ],
+
+    ["Total expected expert earnings",
+        formatBookingPrice(
+            Math.round(
+                Number(booking.final_price_paise) * 0.80
+            )
+        )
+    ],
+
+    ["Expert accepted on",
+        formatBookingDate(booking.expert_accepted_at)
+    ],
+
+    ["Advance payment deadline",
+        formatBookingDate(booking.payment_deadline_at)
+    ]
+
+] : []),
                         ]} />
 
                     </section>
@@ -201,11 +241,14 @@ function BookingDetails({ reference }) {
 
                     <section className="eb-panel">
 
-                        <h2>Proposed schedules</h2>
+                        <h2>Workshop schedules</h2>
 
                         <p>
-                            Availability is indicative until the booking
-                            is formally confirmed.
+                            The requested date is temporarily reserved
+once the expert accepts the booking.
+Final confirmation requires verification
+of the client's advance payment.
+
                         </p>
 
                         <div className="eb-list">
@@ -273,7 +316,21 @@ function BookingDetails({ reference }) {
 
                         </section>
                     )}
+<ExpertExecutionPanel
 
+    booking={booking}
+
+    reference={reference}
+
+    onUpdated={resource.retry}
+
+/>
+
+<ExpertCancellationPanel
+    booking={booking}
+    reference={reference}
+    onUpdated={resource.retry}
+/>
                     <section className="eb-panel">
 
                         <h2>Booking actions</h2>
@@ -339,8 +396,8 @@ function BookingDetails({ reference }) {
                         {booking.status === "under_review" &&
                          !booking.actions?.canAccept && (
                             <p className="eb-unavailable">
-                                None of the proposed schedules are
-                                currently available.
+                                The requested workshop schedule is
+no longer available.
                             </p>
                         )}
 
@@ -367,8 +424,10 @@ function BookingDetails({ reference }) {
 
                                 {confirmation === "accept" && (
                                     <p>
-                                        This moves the request to quotation
-                                        and negotiation. No date is reserved.
+                                       Accepting this request locks the workshop fee
+and temporarily reserves the requested date.
+The client will receive an email to review
+and confirm the booking.
                                     </p>
                                 )}
 
