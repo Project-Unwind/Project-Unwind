@@ -1,8 +1,11 @@
 import * as outbox
     from "../../models/booking/bookingEmailOutbox.model.js";
-
 import {
-    sendNewBookingRequestEmail
+    expireDueBookingRequests
+} from "../../models/booking/bookingExpiration.model.js";
+import {
+    sendNewBookingRequestEmail,
+    sendClientAcceptanceEmail
 } from "./bookingRequestEmail.service.js";
 
 
@@ -21,15 +24,55 @@ let running = false;
 
 
 async function processEmail(job) {
+const handlers = {
 
+    expert_new_request: {
+
+        getRecipient:
+            outbox.getBookingEmailRecipient,
+
+        sendEmail:
+            sendNewBookingRequestEmail
+
+    },
+
+    client_expert_accepted: {
+
+        getRecipient:
+            outbox.getClientAcceptanceEmailRecipient,
+
+        sendEmail:
+            sendClientAcceptanceEmail
+
+    }
+
+};
+
+const handler = handlers[job.event_type];
+
+if (!handler) {
+
+    await outbox.finishBookingEmail(
+
+        job,
+
+        "failed",
+
+        "UNSUPPORTED_BOOKING_EMAIL_EVENT"
+
+    );
+
+    return;
+
+}
     let recipient;
 
     try {
 
-        recipient =
-            await outbox.getBookingEmailRecipient(
-                job.booking_id
-            );
+    recipient =
+    await handler.getRecipient(
+        job.booking_id
+    );
 
     } catch {
 
@@ -58,10 +101,10 @@ async function processEmail(job) {
 
     try {
 
-        delivery =
-            await sendNewBookingRequestEmail(
-                recipient
-            );
+     delivery =
+    await handler.sendEmail(
+        recipient
+    );
 
     } catch (error) {
 
@@ -126,7 +169,19 @@ async function processEmail(job) {
 
 async function runWorkerCycle() {
 
-    await outbox.recoverInterruptedBookingEmails();
+    try {
+
+    await expireDueBookingRequests();
+
+} catch {
+
+    console.error(
+        "[BOOKING_EXPIRATION] Expiration cycle failed"
+    );
+
+}
+
+await outbox.recoverInterruptedBookingEmails();
 
     for (
         let index = 0;
