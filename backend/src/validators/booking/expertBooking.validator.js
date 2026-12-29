@@ -140,3 +140,66 @@ export const unavailabilityIdSchema =
         }, "Invalid calendar month")
 
 }).strict();
+
+export const acknowledgeBalanceSchema = z.object({
+
+    paymentReceived: z.literal(true),
+
+    amountPaise: z.number()
+        .int()
+        .refine(value =>
+            [7000, 35000].includes(value)
+        ),
+
+    paymentMethod: z.enum([
+        "cash",
+        "upi",
+        "bank_transfer"
+    ]),
+
+    paymentReference: z.string()
+        .trim()
+        .regex(/^[A-Za-z0-9-]{6,100}$/)
+        .optional(),
+
+    idempotencyKey: z.string().uuid()
+
+}).strict().superRefine((input, context) => {
+
+    if (
+        input.paymentMethod !== "cash" &&
+        !input.paymentReference
+    ) {
+
+        context.addIssue({
+
+            code: "custom",
+
+            path: ["paymentReference"],
+
+            message:
+                "Transaction reference is required"
+
+        });
+
+    }
+
+    if (
+        input.paymentMethod === "cash" &&
+        input.paymentReference
+    ) {
+
+        context.addIssue({
+
+            code: "custom",
+
+            path: ["paymentReference"],
+
+            message:
+                "Cash payments must not include a bank reference"
+
+        });
+
+    }
+
+});
