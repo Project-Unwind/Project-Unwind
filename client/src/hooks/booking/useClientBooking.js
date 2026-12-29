@@ -13,7 +13,11 @@ import {
     getClientBookings,
     getClientBooking,
     createBookingRequest,
-    withdrawBooking
+    withdrawBooking,
+    confirmBooking,
+      getBookingPayment,
+    submitBookingPayment,
+    cancelBooking
 } from "../../services/booking/clientBooking.service";
 
 function useClientBookingResource(loader) {
@@ -22,7 +26,7 @@ function useClientBookingResource(loader) {
 
     const retryRef = useRef(resource.retry);
 
-    const lastRefresh = useRef(Date.now());
+    const lastRefresh = useRef(0);
 
 
     useEffect(() => {
@@ -32,9 +36,11 @@ function useClientBookingResource(loader) {
     }, [resource.retry]);
 
 
-    useEffect(() => {
+   useEffect(() => {
 
-        function refreshOnFocus() {
+    lastRefresh.current = Date.now();
+
+    function refreshOnFocus() {
 
             if (
                 document.visibilityState !== "visible"
@@ -172,9 +178,38 @@ export function useBookingMutation() {
         submit: payload =>
             execute(() => createBookingRequest(payload)),
 
-        withdraw: reference =>
-            execute(() => withdrawBooking(reference))
+       withdraw: reference =>
+    execute(() => withdrawBooking(reference)),
+
+confirm: (reference, payload) =>
+    execute(() => confirmBooking(reference, payload)),
+
+submitPayment: (reference, payload) =>
+    execute(() => submitBookingPayment(
+        reference,
+        payload
+    )),
+
+    cancel: (reference, payload) =>
+    execute(() => cancelBooking(reference, payload))
 
     };
+
+}
+
+export function useBookingPayment(reference) {
+
+    const loader = useCallback(
+
+        signal => getBookingPayment(
+            reference,
+            signal
+        ),
+
+        [reference]
+
+    );
+
+    return useClientBookingResource(loader);
 
 }
