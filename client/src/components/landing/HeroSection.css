@@ -1,0 +1,109 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&display=swap");
+
+#unwind-hero {
+  --gold: #dfc38f; --mint: #68b7a4; --pale: #eaf0ee; --deep: #0a312a;
+  position: relative; overflow: hidden; color: var(--pale); text-align: center;
+}
+#unwind-hero .premium-hero__inner { display: block; position: relative; z-index: 1; padding-block: 8.5rem 4rem; }
+
+/* Clean slate: stops the old dashboard styles leaking into the new layout */
+#unwind-hero :where(.premium-hero__visual, .premium-hero__visual :is(div, span, small, strong, p, h2, button)) { all: revert; }
+
+#unwind-hero .premium-hero__content { max-width: 62rem; margin: 0 auto; display: flex; flex-direction: column; align-items: center; }
+#unwind-hero h1 {
+  font-family: "DM Serif Display", Georgia, serif; font-weight: 400;
+  font-size: clamp(2.7rem, 5.6vw, 5.5rem); line-height: 1.05; margin: 1.5rem 0 1rem; max-width: none;
+}
+#unwind-hero h1 span { display: block; font-style: italic; color: var(--gold); }
+#unwind-hero .premium-hero__description { max-width: 54ch; margin: 0 auto 2rem; line-height: 1.75; }
+#unwind-hero .premium-hero__actions,
+#unwind-hero .premium-hero__assurance { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem 1.75rem; }
+#unwind-hero .premium-hero__assurance { margin-top: 1.5rem; }
+
+#unwind-hero .premium-hero__visual { display: block; margin-top: 4rem; }
+#unwind-hero small { display: block; font-size: .85rem; opacity: .7; }
+#unwind-hero strong { display: block; font-weight: 600; }
+
+#unwind-hero .wellness-dashboard__header { display: flex; justify-content: center; align-items: center; gap: 1.5rem; }
+#unwind-hero .wellness-dashboard__profile { display: flex; align-items: center; gap: .8rem; text-align: left; }
+#unwind-hero .wellness-dashboard__avatar,
+#unwind-hero .wellness-dashboard__header button,
+#unwind-hero .dashboard-card__icon {
+  display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem;
+  border-radius: 50%; border: 1px solid var(--mint); background: transparent; color: var(--mint);
+}
+#unwind-hero h2 { font: italic 400 clamp(1.6rem, 2.6vw, 2.4rem) "DM Serif Display", Georgia, serif; margin: .4rem 0 0; color: var(--pale); }
+#unwind-hero .wellness-dashboard__check-in { display: block; margin-top: 2.5rem; }
+
+/* The thread, with the moods strung on it like beads */
+#unwind-hero .thread { display: block; position: relative; width: 100vw; height: 170px; margin-left: calc(50% - 50vw); }
+#unwind-hero .thread svg { width: 100%; height: 100%; }
+#unwind-hero .thread path { fill: none; stroke: var(--gold); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+#unwind-hero .wellness-dashboard__moods { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: clamp(.5rem, 2.5vw, 2rem); }
+#unwind-hero .wellness-dashboard__moods button {
+  width: 3.4rem; height: 3.4rem; border-radius: 50%; border: 1px solid var(--gold);
+  background: var(--deep); font-size: 1.4rem; cursor: pointer;
+}
+#unwind-hero .wellness-dashboard__moods .wellness-dashboard__mood--active { background: var(--pale); box-shadow: 0 0 34px var(--gold); }
+
+#unwind-hero .wellness-dashboard__cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2rem; margin-top: 2rem; }
+#unwind-hero .dashboard-card,
+#unwind-hero .wellness-dashboard__privacy { display: flex; flex-direction: column; align-items: center; gap: .5rem; }
+#unwind-hero .wellness-dashboard__privacy p { margin: 0; opacity: .7; max-width: 28ch; }
+#unwind-hero .dashboard-card__breathing span { display: block; width: 5rem; height: 2px; background: var(--mint); animation: breathe 10s ease-in-out infinite; }
+#unwind-hero .dashboard-card__avatars { display: flex; }
+#unwind-hero .dashboard-card__avatars span { width: 2rem; line-height: 2rem; border-radius: 50%; margin-left: -.35rem; background: var(--mint); color: var(--deep); font-size: .75rem; }
+
+#unwind-hero .hero-floating-card { display: inline-flex; align-items: center; gap: .7rem; margin: 3rem 1.5rem 0; text-align: left; color: var(--pale); }
+#unwind-hero .hero-floating-card__status { width: .6rem; height: .6rem; border-radius: 50%; background: var(--mint); }
+
+@keyframes breathe { 0%, 100% { transform: scaleX(.4); } 40% { transform: scaleX(1.4); } }
+@media (max-width: 700px) { #unwind-hero .wellness-dashboard__cards { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { #unwind-hero .dashboard-card__breathing span { animation: none; } }
+
+#unwind-hero .halloween-bat-button { color: var(--deep); }
+
+/* 3D scene behind the first screen, fading into the page */
+#unwind-hero .unwind-scene {
+  position: absolute; top: 0; left: 0; width: 100%; height: min(100vh, 62rem); pointer-events: none;
+  -webkit-mask-image: linear-gradient(#000 75%, transparent);
+  mask-image: linear-gradient(#000 75%, transparent);
+}
+#unwind-hero .unwind-scene canvas { display: block; }
+#unwind-hero .premium-hero__content { text-shadow: 0 2px 24px var(--deep); }
+#unwind-hero .premium-hero__actions { text-shadow: none; }
+
+/* Guided breathing */
+#unwind-hero .breathe { margin-top: 2rem; }
+#unwind-hero .breathe button {
+  background: transparent; color: var(--gold); border: 1px solid var(--gold);
+  border-radius: 999px; padding: .7rem 1.5rem; font: inherit; cursor: pointer;
+}
+#unwind-hero .breathe p {
+  min-height: 2.5rem; margin: .75rem 0 0; color: var(--gold);
+  font: italic 1.8rem "DM Serif Display", Georgia, serif;
+}
+
+
+/* Mood-reactive sea behind the check-in */
+#unwind-hero .premium-hero__visual { position: relative; isolation: isolate; }
+#unwind-hero .mood-sea {
+  position: absolute; z-index: -1; top: -3rem; left: calc(50% - 50vw);
+  width: 100vw; height: calc(100% + 7rem); pointer-events: none;
+  -webkit-mask-image: linear-gradient(transparent, #000 25%, #000 80%, transparent);
+  mask-image: linear-gradient(transparent, #000 25%, #000 80%, transparent);
+}
+
+/* Light mode: soft sage with deep green ink */
+#unwind-hero[data-mode="light"] {
+  --gold: #7a561c; --mint: #1f6b5e; --pale: #0a312a; --deep: #d3e2da;
+  background: linear-gradient(#c3d7ce, #d3e2da 45%, #c3d7ce); color: var(--pale);
+}
+#unwind-hero[data-mode="light"] .premium-hero__overlay,
+#unwind-hero[data-mode="light"] .premium-hero__media,
+#unwind-hero[data-mode="light"] .premium-hero__orb { display: none; }
+#unwind-hero[data-mode="light"] :is(h1, .premium-hero__description, .premium-hero__assurance span, .landing-eyebrow) { color: var(--pale); }
+#unwind-hero[data-mode="light"] h1 span { color: var(--gold); }
+#unwind-hero[data-mode="light"] .landing-eyebrow { border: 0; background: transparent; }
+#unwind-hero[data-mode="light"] .halloween-bat-button { background: #0a312a; color: #e3ede8; }
+#unwind-hero[data-mode="light"] .landing-button--glass { color: var(--pale); border: 1px solid var(--pale); background: rgba(10, 49, 42, .06); }

@@ -1,0 +1,83 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&display=swap");
+
+#unwind-stats {
+  position: relative; overflow: hidden; border: 0; padding: 3rem 0; text-align: center; color: #eaf0ee;
+  background: radial-gradient(ellipse at 50% 65%, #10443a, #0a312a 55%, #07251f);
+}
+#unwind-stats :where(.stat-card, .stat-card strong, .stat-card span) { all: revert; }
+#unwind-stats .stats-section__title {
+  margin: 0 0 2rem; color: #eaf0ee;
+  font: italic 400 clamp(1.8rem, 3vw, 2.6rem) "DM Serif Display", Georgia, serif;
+}
+#unwind-stats .stats-section__stage { position: relative; }
+#unwind-stats .stats-section__thread { position: absolute; left: 0; top: 0; width: 100%; height: 11rem; }
+#unwind-stats .stats-section__thread path {
+  fill: none; stroke: #dfc38f; stroke-width: 1.5; opacity: .55; vector-effect: non-scaling-stroke;
+}
+#unwind-stats .stats-section__grid {
+  position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.5rem; background: transparent;
+}
+#unwind-stats .stat-card { display: flex; flex-direction: column; align-items: center; gap: 1.1rem; }
+#unwind-stats .stat-card::before,
+#unwind-stats .stat-card::after { content: none; }
+
+/* Glass sphere: top highlight, mint light pooling at the bottom */
+#unwind-stats .stat-card__orb {
+  position: relative; display: grid; place-items: center; width: 11rem; height: 11rem; border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 34% 18%, rgba(255, 255, 255, .3), transparent 38%),
+    radial-gradient(circle at 50% 108%, rgba(104, 183, 164, .75), transparent 60%),
+    rgba(10, 49, 42, .72);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  box-shadow: inset 0 0 28px rgba(234, 240, 238, .12), 0 18px 35px rgba(0, 0, 0, .35), 0 0 45px rgba(104, 183, 164, .25);
+  transition: transform .4s ease, box-shadow .4s ease;
+}
+#unwind-stats .stat-card:hover .stat-card__orb {
+  transform: translateY(-8px) scale(1.04);
+  box-shadow: inset 0 0 34px rgba(234, 240, 238, .2), 0 24px 40px rgba(0, 0, 0, .4), 0 0 60px rgba(223, 195, 143, .45);
+}
+/* A comet of light circling the rim */
+#unwind-stats .stat-card__orb::before {
+  content: ""; position: absolute; inset: -5px; border-radius: 50%;
+  background: conic-gradient(transparent 10%, #68b7a4 45%, #dfc38f 72%, #fff 75%, transparent 76%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  animation: stats-turn 7s linear infinite;
+}
+#unwind-stats .stat-card:nth-child(even) .stat-card__orb::before { animation-duration: 9s; animation-delay: -4s; }
+#unwind-stats .stat-card__orb svg {
+  position: absolute; inset: -14px; width: calc(100% + 28px); height: calc(100% + 28px);
+  animation: stats-turn 50s linear infinite reverse;
+}
+#unwind-stats circle { display: none; }
+#unwind-stats circle:first-child {
+  display: inline; fill: none; stroke: #dfc38f; stroke-width: 2; stroke-linecap: round; stroke-dasharray: .1 13; opacity: .6;
+}
+#unwind-stats strong { position: relative; font: 400 3rem "DM Serif Display", Georgia, serif; color: #dfc38f; }
+#unwind-stats em { font-size: 1.2rem; opacity: .75; }
+#unwind-stats .stat-card span { font-size: 1rem; color: #eaf0ee; }
+#unwind-stats p { margin: 1.25rem 1rem 0; font-size: .85rem; opacity: .7; }
+
+@keyframes stats-turn { to { transform: rotate(360deg); } }
+@media (max-width: 800px) {
+  #unwind-stats .stats-section__grid { grid-template-columns: repeat(2, 1fr); row-gap: 2rem; }
+  #unwind-stats .stats-section__thread { display: none; }
+  #unwind-stats .stat-card__orb { width: 8.5rem; height: 8.5rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #unwind-stats .stat-card__orb::before, #unwind-stats .stat-card__orb svg { animation: none; }
+}
+
+/* Light mode: soft sage, no white */
+#unwind-stats[data-mode="light"] { background: radial-gradient(ellipse at 50% 60%, #cfe0d7, #b7cec4); color: #0a312a; }
+#unwind-stats[data-mode="light"] .stats-section__title,
+#unwind-stats[data-mode="light"] .stat-card span { color: #0a312a; }
+#unwind-stats[data-mode="light"] .stats-section__thread path { stroke: #8a6220; }
+#unwind-stats[data-mode="light"] .stat-card__orb {
+  background:
+    radial-gradient(ellipse at 34% 18%, rgba(255, 255, 255, .25), transparent 38%),
+    radial-gradient(circle at 50% 108%, rgba(104, 183, 164, .8), transparent 60%),
+    #0f3d34;
+  box-shadow: 0 20px 30px -8px rgba(10, 49, 42, .4);
+}
+#unwind-stats[data-mode="light"] circle:first-child { stroke: #8a6220; }
