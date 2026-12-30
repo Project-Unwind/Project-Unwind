@@ -1,0 +1,36 @@
+.bh { --ink: #eaf0ee; --glass: rgba(20, 70, 59, .62); --line: rgba(234, 240, 238, .16); --pill: #dfc38f; --pill-ink: #0a312a;
+  position: sticky; top: 0; z-index: 50; padding: .75rem 1rem; height: 5.5rem; box-sizing: border-box; margin-bottom: -5.5rem; pointer-events: none; }
+.bh[data-mode="light"] { --ink: #0a312a; --glass: rgba(207, 224, 215, .72); --line: rgba(10, 49, 42, .18); --pill: #0a312a; --pill-ink: #eaf0ee; }
+.bh-bar { pointer-events: auto; max-width: 72rem; height: 4rem; margin: 0 auto; padding: 0 .6rem 0 1.25rem;
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem; color: var(--ink);
+  background: var(--glass); border: 1px solid var(--line); border-radius: 99px;
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: 0 12px 30px rgba(0, 0, 0, .25); }
+.bh a { color: inherit; text-decoration: none; }
+.bh-brand { display: flex; align-items: center; gap: .6rem; font: 400 1.6rem "DM Serif Display", Georgia, serif; }
+.bh .bh-logo { width: 2.2rem; height: 2.2rem; object-fit: contain; }
+.bh-nav { display: flex; gap: .25rem; }
+.bh-nav a { position: relative; padding: .6rem 1.1rem; border-radius: 99px; font-weight: 600; font-size: .95rem; white-space: nowrap; }
+.bh-nav a.active { color: var(--pill-ink); }
+.bh-nav span { position: relative; }
+.bh-pill { position: absolute; inset: 0; border-radius: 99px; background: var(--pill); }
+.bh-actions { display: flex; align-items: center; gap: .5rem; }
+.bh-theme, .bh-home { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; height: 2.75rem;
+  border-radius: 99px; border: 1px solid var(--line); background: transparent; color: inherit; font-weight: 600; }
+.bh-theme { width: 2.75rem; cursor: pointer; }
+.bh-home { padding: 0 1.1rem; }
+.bh :focus-visible { outline: 2px solid var(--pill); outline-offset: 2px; }
+
+/* other booking pages start below the bar; the workshops page flows under it */
+.bh + .pb-main { padding-top: 6.5rem; }
+.bh + .pb-main:has(> .wl) { padding-top: 0; }
+.bh + .pb-main > .wl { padding-top: 5.5rem; }
+
+@media (max-width: 760px) {
+  .bh { height: 8.75rem; margin-bottom: -8.75rem; }
+  .bh-bar { height: auto; flex-wrap: wrap; border-radius: 1.5rem; padding: .5rem .75rem; row-gap: .4rem; }
+  .bh-nav { order: 3; width: 100%; justify-content: space-between; overflow-x: auto; }
+  .bh-nav a { padding: .45rem .7rem; font-size: .85rem; }
+  .bh + .pb-main { padding-top: 9.5rem; }
+  .bh + .pb-main:has(> .wl) { padding-top: 0; }
+  .bh + .pb-main > .wl { padding-top: 8.75rem; }
+}
